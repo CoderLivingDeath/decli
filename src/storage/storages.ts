@@ -16,7 +16,7 @@ import type {
   StorageType,
   TempStorageSpec,
 } from "../config/schema";
-import type { HandlerRegistry } from "../runtime/handlers";
+import type { HandlerResolver } from "../runtime/handlers";
 import type { Context, LogLevel } from "../runtime/types";
 import {
   ensureTrailingNewline,
@@ -46,7 +46,7 @@ import type {
 interface StorageInit {
   name: string;
   path: string;
-  handlerRegistry: HandlerRegistry;
+  handlerRegistry: HandlerResolver;
 }
 
 export abstract class BaseStorage<TSpec extends StorageSpec = StorageSpec>
@@ -56,7 +56,7 @@ export abstract class BaseStorage<TSpec extends StorageSpec = StorageSpec>
   readonly name: string;
   readonly path: string;
   readonly kind: StorageKind;
-  protected readonly handlerRegistry: HandlerRegistry;
+  protected readonly handlerRegistry: HandlerResolver;
   protected readonly spec: TSpec;
   private _created = false;
   private ready = false;

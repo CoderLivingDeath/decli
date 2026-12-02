@@ -1,6 +1,6 @@
 import { dirname, resolve } from "node:path";
 import type { CliConfig, StorageCreate, StorageSpec } from "../config/schema";
-import type { HandlerRegistry } from "../runtime/handlers";
+import type { HandlerResolver } from "../runtime/handlers";
 import type { Context, Sink } from "../runtime/types";
 import { StorageError } from "./errors";
 import { defaultTempDir, resolveStoragePath, type StoragePathOptions } from "./paths";
@@ -20,7 +20,7 @@ export interface StorageRegistryOptions {
   cwd: string;
   appDir?: string;
   tempDir?: string;
-  handlerRegistry: HandlerRegistry;
+  handlerRegistry: HandlerResolver;
   stderr?: Sink;
 }
 

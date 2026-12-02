@@ -3,7 +3,7 @@ CONFIG ?= spec/example.json
 ARGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help install typecheck test validate examples cli clean clean-logs
+.PHONY: help install typecheck test validate examples cli build clean clean-logs
 
 help:
 	@echo "decli targets:"
@@ -13,6 +13,7 @@ help:
 	@echo "  make validate    validate reference and example configs"
 	@echo "  make examples    show help of both example CLIs"
 	@echo "  make cli         run CONFIG with ARGS, e.g. make cli CONFIG=spec/example.json ARGS=\"greet World\""
+	@echo "  make build       build CONFIG into a single ESM bundle"
 	@echo "  make clean       remove generated data/export files, preserve logs"
 	@echo "  make clean-logs  remove example log files"
 
@@ -35,9 +36,13 @@ examples:
 cli:
 	$(BUN) src/bin/decli.ts $(CONFIG) $(ARGS)
 
+build:
+	$(BUN) src/bin/decli.ts build --config $(CONFIG)
+
 clean:
 	rm -f examples/tasks/tasks.json examples/tasks/tasks-export.json examples/project-management/projects.json
 	rm -f examples/tasks/storages/tasks.json examples/tasks/storages/tasks-export.json examples/project-management/storages/projects.json
+	rm -rf spec/dist
 
 clean-logs:
 	rm -rf examples/tasks/logs examples/project-management/logs

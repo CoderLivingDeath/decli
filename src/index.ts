@@ -4,7 +4,22 @@ import { toIssues, type ValidationIssue } from "./config/issues";
 export * from "./config/schema";
 export { loadConfig, detectFormat, type ConfigFormat } from "./config/formats";
 export { toIssues, formatIssuePath, type ValidationIssue } from "./config/issues";
-export { runCli, runProgram, type RunOptions, type RunnerOptions } from "./runtime/run";
+export {
+  runCli,
+  runEmbedded,
+  runProgram,
+  type EmbeddedRunOptions,
+  type RunOptions,
+  type RunnerOptions,
+} from "./runtime/run";
+export {
+  HandlerRegistry,
+  StaticHandlerRegistry,
+  splitHandlerRef,
+  type HandlerResolver,
+  type HandlerTarget,
+} from "./runtime/handlers";
+export { buildBundle, type BuildOptions } from "./build/build";
 export type {
   Context,
   RunContext,

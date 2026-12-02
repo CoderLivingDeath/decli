@@ -30,6 +30,7 @@ make typecheck
 make test
 make validate
 make examples
+make build       # CONFIG по умолчанию spec/example.json
 make clean       # данные/экспорт, логи сохраняются
 make clean-logs  # удалить логи примеров
 ```
@@ -61,6 +62,12 @@ src/
 │   ├── storages.ts     # config/env/log/temp/custom
 │   ├── content.ts      # чтение/запись/сериализация
 │   └── env.ts          # .env-парсер
+├── build/
+│   ├── cli.ts          # decli build
+│   ├── build.ts        # buildBundle / Bun.build
+│   ├── config.ts       # bundle defaults + ограничения
+│   ├── collect.ts      # сбор handler-ссылок и include
+│   └── entry.ts        # virtual entry
 ├── bin/decli.ts        # process entrypoint
 ├── validate.ts         # CLI-валидатор
 └── index.ts            # публичный API
@@ -74,6 +81,7 @@ src/
 - `tests/runtime/run.test.ts` — help/version, argv, валидаторы, хуки, вложенные команды, логи.
 - `tests/runtime/bin.test.ts` — запуск через `src/bin/decli.ts`.
 - `tests/storage.test.ts` — типы хранилищ, lifecycle, cleanup, пути, валидация.
+- `tests/build.test.ts` — сборка, запуск бандла, TS inline-хендлеры, assets, include, ошибки.
 - `tests/cli.test.ts` — `validate.ts`, `--json`, `--storages`.
 
 Тесты не ходят в сеть и не требуют внешних сервисов. Временные каталоги создаются через `mkdtemp` и удаляются в `afterEach`.
@@ -95,7 +103,7 @@ src/
 
 Известные ограничения текущей версии:
 
-- `decli build` и `src/build/` не реализованы, хотя `bundle` есть в схеме и спецификации.
+- `decli build` реализован как ESM single-file MVP: без CJS, `deno`/`neutral`, `embedSpec: false`, external sourcemap и loader `file`.
 - Sandbox для обработчиков отсутствует.
 - Ротация логов отсутствует.
 

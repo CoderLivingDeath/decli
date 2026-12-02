@@ -1,5 +1,5 @@
 import type { HookSpec } from "../config/schema";
-import type { HandlerRegistry } from "./handlers";
+import type { HandlerResolver } from "./handlers";
 
 export interface ResolvedHook {
   event: HookSpec["event"];
@@ -15,7 +15,7 @@ export interface ErrorOverride {
 
 export async function resolveHooks(
   specs: readonly HookSpec[],
-  registry: HandlerRegistry,
+  registry: HandlerResolver,
 ): Promise<ResolvedHook[]> {
   const resolved: ResolvedHook[] = [];
 

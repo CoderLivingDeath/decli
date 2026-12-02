@@ -5,9 +5,11 @@
 ```ts
 import {
   runCli,
+  runEmbedded,
   runProgram,
   loadConfig,
   validateConfig,
+  buildBundle,
 } from "decli";
 ```
 
@@ -68,6 +70,36 @@ const code = await runCli({
   stderr: { write: (chunk) => { stderr += chunk; } },
 });
 ```
+
+## `runEmbedded(options)`
+
+Исполняет уже загруженный конфиг без чтения файла. Используется собранным бандлом.
+
+```ts
+import { runEmbedded, StaticHandlerRegistry } from "decli";
+
+const code = await runEmbedded({
+  config,
+  handlers: new StaticHandlerRegistry(handlerMap),
+  argv: process.argv.slice(2),
+});
+```
+
+## `buildBundle(options)`
+
+Собирает ESM single-file бандл:
+
+```ts
+import { buildBundle } from "decli";
+
+const code = await buildBundle({
+  configPath: "./cli.json",
+  cwd: process.cwd(),
+  minify: true,
+});
+```
+
+Возвращает `0` при успехе и `2` при ошибке сборки. Подробности — в [build.md](./build.md).
 
 ## `loadConfig(file)`
 

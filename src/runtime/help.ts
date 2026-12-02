@@ -135,6 +135,7 @@ export function runnerHelp(version: string): string {
     "",
     "Usage:",
     "  decli <config> <command> [args...] [options...]",
+    "  decli build --config <config> [options]",
     "  decli --help | --version",
     "",
     "Config formats: .json, .toml, .yaml/.yml, .ts/.js",

@@ -1,14 +1,14 @@
 import type { CommandSpec, JsonValue } from "../config/schema";
 import type { BoundCommand } from "./bind";
 import { UsageError } from "./errors";
-import type { HandlerRegistry } from "./handlers";
+import type { HandlerResolver } from "./handlers";
 import type { CommandValidator, Context, RunContext, Validator } from "./types";
 
 export interface ValueValidationOptions {
   command: CommandSpec;
   bound: BoundCommand;
   context: Context;
-  registry: HandlerRegistry;
+  registry: HandlerResolver;
   usage: string;
 }
 
@@ -22,7 +22,7 @@ function asUsageError(error: unknown, usage: string): UsageError {
 }
 
 async function runValueValidator(
-  registry: HandlerRegistry,
+  registry: HandlerResolver,
   target: string | ((...args: never[]) => unknown),
   value: JsonValue,
   context: Context,
@@ -90,7 +90,7 @@ export async function runValueValidators(
 }
 
 export async function runCommandValidator(
-  registry: HandlerRegistry,
+  registry: HandlerResolver,
   target: string | ((...args: never[]) => unknown),
   context: RunContext,
   usage: string,

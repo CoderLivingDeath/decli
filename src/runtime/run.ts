@@ -10,7 +10,7 @@ import { toIssues } from "../config/issues";
 import { bindCommand } from "./bind";
 import { createContext, createRunContext } from "./context";
 import { CliError, SpecError, UsageError } from "./errors";
-import { HandlerRegistry } from "./handlers";
+import { HandlerRegistry, type HandlerResolver } from "./handlers";
 import {
   collectHelp,
   resolveHooks,
@@ -45,6 +45,20 @@ export interface RunnerOptions {
 export interface RunOptions extends RunnerOptions {
   configPath: string;
   /** Аргументы CLI-спеки, без пути к конфигу. */
+  argv?: readonly string[];
+}
+
+export interface EmbeddedRunOptions extends RunnerOptions {
+  config: CliConfig;
+  handlers: HandlerResolver;
+  /** База для base: "config" и base: "app" в бандле. */
+  configPath?: string;
+  argv?: readonly string[];
+}
+
+interface RunConfigOptions extends RunnerOptions {
+  configPath: string;
+  handlers: HandlerResolver;
   argv?: readonly string[];
 }
 
@@ -84,10 +98,70 @@ export async function runProgram(
 }
 
 /**
- * Загружает конфиг, разбирает argv и исполняет команду.
- * Возвращает код выхода; никогда не вызывает process.exit().
+ * Загружает конфиг с диска и исполняет команду.
  */
 export async function runCli(options: RunOptions): Promise<number> {
+  const cwd = options.cwd ?? process.cwd();
+  const stderr = options.stderr ?? process.stderr;
+  const configPath = resolve(cwd, options.configPath);
+
+  try {
+    const raw = await loadConfigCatching(configPath);
+    const parsed = configSchema.safeParse(raw);
+
+    if (!parsed.success) {
+      const details = toIssues(parsed.error)
+        .map((issue) => `  ${issue.path || "<root>"}: ${issue.message}`)
+        .join("\n");
+      throw new SpecError(`invalid configuration:\n${details}`);
+    }
+
+    return runConfig(parsed.data, {
+      ...options,
+      cwd,
+      configPath,
+      handlers: new HandlerRegistry(dirname(configPath)),
+    });
+  } catch (error) {
+    return reportFailure(error, {
+      stderr,
+      hooks: [],
+      context: undefined,
+      usage: `${configPath} <command> [options]`,
+      verbose: false,
+      quiet: false,
+      cwd,
+      specPath: configPath,
+      variables: {},
+    });
+  }
+}
+
+/**
+ * Исполняет уже загруженный конфиг; используется бандлом.
+ */
+export async function runEmbedded(options: EmbeddedRunOptions): Promise<number> {
+  const cwd = options.cwd ?? process.cwd();
+  const configPath = resolve(
+    cwd,
+    options.configPath ?? process.argv[1] ?? process.execPath,
+  );
+
+  return runConfig(options.config, {
+    ...options,
+    cwd,
+    configPath,
+    handlers: options.handlers,
+  });
+}
+
+/**
+ * Общий путь исполнения после загрузки и валидации конфига.
+ */
+async function runConfig(
+  config: CliConfig,
+  options: RunConfigOptions,
+): Promise<number> {
   const cwd = options.cwd ?? process.cwd();
   const stdout = options.stdout ?? process.stdout;
   const stderr = options.stderr ?? process.stderr;
@@ -105,19 +179,7 @@ export async function runCli(options: RunOptions): Promise<number> {
   let exitCode = 0;
 
   try {
-    const raw = await loadConfigCatching(configPath);
-    const parsed = configSchema.safeParse(raw);
-
-    if (!parsed.success) {
-      const details = toIssues(parsed.error)
-        .map((issue) => `  ${issue.path || "<root>"}: ${issue.message}`)
-        .join("\n");
-      throw new SpecError(`invalid configuration:\n${details}`);
-    }
-
-    const config = parsed.data;
-    const specDir = dirname(configPath);
-    const registry = new HandlerRegistry(specDir);
+    const registry = options.handlers;
 
     hooks = await resolveHooks(config.hooks ?? [], registry);
     variables = Object.freeze({ ...(config.variables ?? {}) });

@@ -1,4 +1,10 @@
 #!/usr/bin/env bun
+import { buildCli } from "../build/cli";
 import { runProgram } from "../runtime/run";
 
-process.exitCode = await runProgram(process.argv.slice(2));
+const argv = process.argv.slice(2);
+
+process.exitCode =
+  argv[0] === "build"
+    ? await buildCli(argv.slice(1))
+    : await runProgram(argv);

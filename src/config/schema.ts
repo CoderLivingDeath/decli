@@ -491,7 +491,8 @@ export const bundleSchema = z
     output: z
       .string()
       .min(1)
-      .regex(/\.(m?js|cjs)$/, "output must end with .js, .mjs or .cjs"),
+      .regex(/\.(m?js|cjs)$/, "output must end with .js, .mjs or .cjs")
+      .optional(),
     format: z.enum(BUNDLE_FORMATS).optional(),
     platform: z.enum(BUNDLE_PLATFORMS).optional(),
     target: z.string().min(1).optional(),
@@ -506,8 +507,13 @@ export const bundleSchema = z
   })
   .superRefine((bundle, ctx) => {
     const format = bundle.format ?? "esm";
+    const output = bundle.output;
 
-    if (format === "esm" && bundle.output.endsWith(".cjs")) {
+    if (output === undefined) {
+      return;
+    }
+
+    if (format === "esm" && output.endsWith(".cjs")) {
       ctx.addIssue({
         code: "custom",
         path: ["output"],
@@ -515,7 +521,7 @@ export const bundleSchema = z
       });
     }
 
-    if (format === "cjs" && bundle.output.endsWith(".mjs")) {
+    if (format === "cjs" && output.endsWith(".mjs")) {
       ctx.addIssue({
         code: "custom",
         path: ["output"],

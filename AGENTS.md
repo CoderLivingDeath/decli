@@ -16,6 +16,7 @@
 - Validate the four reference examples: `bun run validate:examples`
 - Validate spec + both example projects: `make validate`
 - Run a CLI: `bun run cli <config> <command> [args]` or `bun src/bin/decli.ts <config> <command> [args]`
+- Build a bundle: `bun src/bin/decli.ts build --config <config> [--no-minify] [--sourcemap]`
 
 `bun run validate` with no file arguments only prints usage and exits `2`; the package script does not include default files. `bun run validate:examples` covers only `spec/example.*`, not `examples/`.
 
@@ -26,6 +27,7 @@
 - `src/runtime/run.ts` — `runProgram()` implements `decli <config> ...`; `runCli()` loads, binds, runs hooks/validators/handler and returns an exit code. Neither calls `process.exit()`.
 - `src/runtime/validators.ts` — value validators for args/options and command-level `validate`.
 - `src/storage/` — storage schema adapters, path resolver, registry, lifecycle, and validation (`ctx.storages`).
+- `src/build/` — `decli build`, reference collection, virtual entry, `Bun.build`; `runEmbedded` executes bundles.
 - `src/runtime/` also contains argv parsing, coercion, hooks, help rendering, logging, and handler resolution.
 - `src/bin/decli.ts` — process entrypoint (`process.exitCode = await runProgram(...)`).
 - `src/index.ts` — public API (`runCli`, `runProgram`, `loadConfig`, `validateConfig`, types).
@@ -45,7 +47,7 @@
 - `storages` are created/validated by `StorageRegistry` in `src/storage/registry.ts`. `base` selects `app` (`RunOptions.appDir`, default config dir), `cwd`, `config`, or `temp` (`RunOptions.tempDir`, default `os.tmpdir()/decli`). Paths must stay inside the base. `create` controls `onLoad`/`onRun`/`onAccess`; cleanup runs after `onError` and never overrides the exit code.
 - `log` storages append rather than truncate. The examples set `cleanup: "never"` so logs survive runs; `make clean` preserves logs and `make clean-logs` removes them.
 - Storage validation errors before the handler are `SpecError` (`2`); storage I/O inside a handler surfaces as a runtime failure (`1`). `--storages` validates existing files without creating missing ones.
-- `bundle` exists in the schema and spec §11, but `decli build` and `src/build/` are not implemented.
+- `decli build` is an ESM single-file MVP: only `platform: "node" | "bun"`, `embedSpec: true`, inline sourcemaps, `text`/`json` assets and `bundle.include`. CJS, deno/neutral, `embedSpec: false`, external sourcemaps and `file` assets are rejected. Storages stay external runtime files.
 
 ## Conventions
 

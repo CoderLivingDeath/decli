@@ -120,8 +120,12 @@ src/
 │   └── errors.ts           # StorageError
 ├── bin/
 │   └── decli.ts         # #!/usr/bin/env bun, argv → runCli()
-├── build/                  # M5
-│   └── bundle.ts
+├── build/
+│   ├── cli.ts              # decli build
+│   ├── build.ts            # buildBundle + Bun.build
+│   ├── config.ts           # bundle defaults/ограничения
+│   ├── collect.ts          # handler-ссылки и include
+│   └── entry.ts            # virtual entry
 └── index.ts                # публичный API
 ```
 
@@ -314,17 +318,18 @@ interface RunContext extends Context {
 
 ---
 
-## 13. Бандлинг (M5)
+## 13. Бандлинг (ESM MVP)
 
-`src/build/bundle.ts`:
+Реализовано в `src/build/`:
 
 1. собрать все `handler`/`validate`-ссылки из конфига + `include`;
-2. `Bun.build({ entrypoints: [virtualEntry], target, format, minify, external })`;
-3. `virtualEntry` импортирует каждый модуль, строит реестр `ref → export` и, при `embedSpec`, вшивает JSON конфига;
-4. рантайм при `embedSpec` берёт конфиг из реестра и резолвит ссылки через него, а не с диска;
-5. проверить: один выходной файл, расширение соответствует `format`, размер печатается raw/gzip.
+2. сгенерировать virtual entry, который импортирует только эти модули;
+3. для JSON/TOML/YAML вшить итоговый конфиг, для TS — импортировать модуль конфига с inline-функциями;
+4. `Bun.build({ entrypoints: [virtualEntry], target, format, minify, external })`;
+5. entry вызывает `runEmbedded` со статическим реестром `ref → function`;
+6. проверить: один выходной файл, расширение соответствует `format`, размер печатается raw/gzip.
 
-Инлайн-функции из TS-конфига попадают в бандл вместе с модулем конфига — реестр строится не по строкам, а по фактическим значениям.
+Текущие ограничения: ESM, `platform: "node" | "bun"`, `embedSpec: true`, inline sourcemap, `text`/`json` assets. CJS, deno/neutral, `embedSpec: false`, external sourcemap и loader `file` отклоняются.
 
 ---
 
@@ -347,7 +352,7 @@ interface RunContext extends Context {
 | **M2. Парсинг** | `parse`, `bind` | 20+ юнит-тестов на argv и типы; `required`/`choices`/`env`/`default` работают |
 | **M3. Исполнение** | `handlers`, `context`, `logger` | фикстура `greet` исполняется, `ctx` соответствует `spec.md` §10, коды `0/1` |
 | **M4. Валидация и хуки** | `validators`, `hooks`, `onError` | порядок проверок из §8, `help`-хук переопределяет справку |
-| **M5. Бандлинг** | `build/bundle.ts` | `decli build` даёт один минифицированный файл, он запускается без `spec/` |
+| **M5. Бандлинг** | `src/build/*` | `decli build` даёт один ESM-файл, он запускается без `spec/`; CJS/deno/neutral отложены |
 
 ---
 

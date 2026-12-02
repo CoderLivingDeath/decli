@@ -4,7 +4,7 @@
 
 Конфиг можно писать на **JSON**, **TOML**, **YAML** или **TypeScript**, дробить через `$include` и валидировать до запуска.
 
-> Статус: экспериментальный `0.1.0`. Нормативный формат — [`spec/spec.md`](./spec/spec.md). Сборка в один файл (`decli build`) пока не реализована.
+> Статус: экспериментальный `0.1.0`. Нормативный формат — [`spec/spec.md`](./spec/spec.md). `decli build` реализован для ESM single-file MVP.
 
 ## Возможности
 
@@ -16,6 +16,7 @@
 - Хуки `beforeParse`, `afterParse`, `beforeRun`, `afterRun`, `help`, `log`, `onError`.
 - Сниппеты `$include` с рекурсией, слиянием и защитой от циклов.
 - Хранилища `config`, `env`, `log`, `temp`, `custom` с lifecycle-политиками.
+- Сборка `decli build` в один ESM-файл без исходного конфига.
 - Публичный API для встраивания в другие Bun-приложения.
 - CLI-валидатор конфигов и хранилищ.
 
@@ -28,6 +29,9 @@ bun install
 bun run cli spec/example.json --help
 bun run cli spec/example.json greet World
 bun run cli spec/example.json greet World --times 2 --shout
+
+bun src/bin/decli.ts build --config spec/example.json
+node spec/dist/example-cli.bundle.js greet World
 ```
 
 Минимальный конфиг:
@@ -83,6 +87,7 @@ decli <config> <command> [args...] [options...]
 
 - [Конфигурация](./docs/configuration.md) — команды, аргументы, опции, валидаторы, хуки, `$include`.
 - [Хранилища](./docs/storages.md) — типы, пути, lifecycle, валидация и API `ctx.storages`.
+- [Сборка](./docs/build.md) — `decli build`, ограничения и запуск бандла.
 - [Публичный API](./docs/api.md) — `runCli`, `runProgram`, `loadConfig`, `validateConfig`.
 - [Разработка](./docs/development.md) — структура проекта, тесты и проверки.
 - [Нормативная спецификация](./spec/spec.md) — формат `specVersion: 1`.
@@ -121,6 +126,7 @@ make typecheck
 make test
 make validate
 make examples
+make build
 make clean
 make clean-logs
 ```
@@ -132,6 +138,7 @@ src/
 ├── config/       # загрузка форматов, $include, Zod-схема
 ├── runtime/      # argv, bind, hooks, validators, help, logger, run
 ├── storage/      # registry, path resolver, config/env/log/temp/custom
+├── build/        # decli build, reference collection, Bun.build
 ├── bin/decli.ts  # process entrypoint
 ├── validate.ts   # CLI-валидатор конфигов и хранилищ
 └── index.ts      # публичный API
@@ -144,7 +151,7 @@ tests/            # unit/integration тесты
 
 ## Ограничения
 
-- `bundle` описан в спецификации и схеме, но `decli build` и `src/build/` пока не реализованы.
-- TS-конфиги импортируются Bun напрямую; Node-совместимость появится только в будущем бандле.
+- `decli build` поддерживает только ESM, `platform: "node" | "bun"`, `embedSpec: true`, ассеты `text`/`json` и single-file output. CJS, deno/neutral, `embedSpec: false`, `file`-loader и external sourcemaps пока не реализованы.
+- В бандл попадают runtime и используемые обработчики; storages и их данные остаются внешними.
 - Валидаторы и обработчики имеют полные права процесса; sandbox в v1 отсутствует.
 - `spec/schema.json` описывает уже раскрытый конфиг: файлы с `$include` проверяйте через `bun run validate`.

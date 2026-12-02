@@ -345,6 +345,8 @@ node ./dist/example-cli.bundle.js greet World
 
 Флаги `--minify/--no-minify` и `--sourcemap` переопределяют значения из спеки.
 
+**Текущая реализация:** поддержаны ESM, `platform: "node" | "bun"`, `embedSpec: true`, `minify`, inline sourcemap, `external`, `define`, `include` и ассеты `text`/`json`. CJS, `deno`/`neutral`, `embedSpec: false`, external sourcemap и loader `file` пока не реализованы и отклоняются при сборке.
+
 ### Пример
 
 ```json

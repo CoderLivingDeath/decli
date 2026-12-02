@@ -20,6 +20,7 @@
   },
   "scripts": {
     "cli": "bun src/bin/decli.ts",
+    "build": "bun src/bin/decli.ts build --config spec/example.json",
     "check": "bun x tsc --noEmit && bun test tests",
     "validate": "bun src/validate.ts",
     "validate:examples": "bun src/validate.ts spec/example.json spec/example.toml spec/example.yaml spec/example.config.ts",

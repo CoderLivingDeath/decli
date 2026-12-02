@@ -18,9 +18,16 @@ export function generateEntry(options: EntryOptions): string {
   const lines: string[] = [];
   const handlerEntries: string[] = [];
   const includeBindings: string[] = [];
+  const runtime = runtimeEntry();
+
+  if (!existsSync(runtime)) {
+    throw new SpecError(
+      "decli build requires the source checkout; the compiled standalone executable cannot bundle CLIs",
+    );
+  }
 
   lines.push(
-    `import { runEmbedded, StaticHandlerRegistry } from ${JSON.stringify(runtimeEntry())};`,
+    `import { runEmbedded, StaticHandlerRegistry } from ${JSON.stringify(runtime)};`,
   );
 
   options.handlers.forEach((ref, index) => {

@@ -96,6 +96,17 @@ Storages **не вшиваются** в бандл. В бандл попадае
 - `base: "cwd"` — на текущую рабочую директорию;
 - `base: "temp"` — на системный temp.
 
+## Standalone executable
+
+Сам `decli` тоже можно собрать как standalone-файл:
+
+```bash
+bun build src/bin/decli.ts --compile --outfile decli.exe
+```
+
+Он запускает конфиги без Bun, но команда `decli build` внутри такого `.exe` недоступна:
+для неё нужен исходный checkout `src/index.ts`.
+
 ## Ограничения размера
 
 В бандл попадает runtime decli. Для маленьких CLI это может быть заметнее, чем сами обработчики. Минификация включена по умолчанию; `--no-minify` полезен для отладки.

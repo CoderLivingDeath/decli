@@ -72,6 +72,17 @@ export function run(ctx: RunContext): void {
 bun src/bin/decli.ts ./cli.json greet World
 ```
 
+### Standalone executable
+
+Собрать Windows `.exe`:
+
+```bash
+bun build src/bin/decli.ts --compile --outfile decli.exe
+```
+
+Такой executable запускает конфиги и команды без установленного Bun. `decli build` внутри
+скомпилированного `.exe` недоступен: для сборки бандлов нужен source checkout.
+
 ## Грамматика CLI
 
 ```bash

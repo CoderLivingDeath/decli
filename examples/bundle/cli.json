@@ -1,0 +1,39 @@
+{
+  "$schema": "../../spec/schema.json",
+  "specVersion": 1,
+  "name": "hello-bundle",
+  "version": "1.0.0",
+  "description": "Minimal CLI for decli build",
+  "bundle": {
+    "output": "./dist/hello-bundle.js",
+    "format": "esm",
+    "platform": "node",
+    "minify": true,
+    "embedSpec": true
+  },
+  "commands": {
+    "greet": {
+      "description": "Print a greeting",
+      "handler": "./handlers/greet.ts#run",
+      "args": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "Person to greet",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "name": "shout",
+          "short": "s",
+          "long": "shout",
+          "type": "boolean",
+          "description": "Print in upper case",
+          "default": false
+        }
+      ],
+      "examples": ["hello-bundle greet World", "hello-bundle greet World --shout"]
+    }
+  }
+}

@@ -7,6 +7,7 @@
 |---|---|---|
 | [`tasks`](./tasks) | `tasks` | `$include`, аргументы, `variadic`, value/command validators, storages `config`/`log`/`temp`/`custom` |
 | [`project-management`](./project-management) | `pm` | `$include`, `choices` на аргументах и опциях, value/command validators, storages `config`/`log` |
+| [`bundle`](./bundle) | `hello-bundle` | `decli build`, ESM single-file, запуск без исходного конфига |
 
 ## Запуск
 
@@ -26,6 +27,9 @@ bun run pm --help
 bun run cli examples/tasks/cli.json add "Write docs" docs -p 1
 bun run cli examples/tasks/cli.json export
 bun run cli examples/project-management/cli.json add "Website" web -o alice
+
+bun src/bin/decli.ts build --config examples/bundle/cli.json
+node examples/bundle/dist/hello-bundle.js greet World
 ```
 
 ## Конфиги

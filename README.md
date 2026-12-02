@@ -105,6 +105,9 @@ bun run cli examples/tasks/cli.json export
 
 bun run cli examples/project-management/cli.json add "Website" web -o alice
 bun run cli examples/project-management/cli.json list
+
+bun src/bin/decli.ts build --config examples/bundle/cli.json
+node examples/bundle/dist/hello-bundle.js greet World --shout
 ```
 
 Они показывают `$include`, валидаторы значений и команд, а также хранилища `config`, `log`, `temp` и `custom`. Данные лежат в `examples/*/storages/`, а не в `cwd`.

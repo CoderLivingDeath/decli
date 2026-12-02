@@ -1,0 +1,36 @@
+{
+  "description": "Add a task",
+  "handler": "./handlers/add.ts#run",
+  "validate": "./handlers/add.ts#validate",
+  "args": [
+    {
+      "name": "title",
+      "type": "string",
+      "description": "Task title",
+      "required": true,
+      "validate": "./handlers/validation.ts#requiredText"
+    },
+    {
+      "name": "tags",
+      "type": "string",
+      "description": "Tags for the task",
+      "variadic": true,
+      "default": []
+    }
+  ],
+  "options": [
+    {
+      "name": "priority",
+      "short": "p",
+      "long": "priority",
+      "type": "int",
+      "description": "Priority (1 = highest)",
+      "default": 2,
+      "choices": [1, 2, 3]
+    }
+  ],
+  "examples": [
+    "tasks add \"Write docs\" docs -p 1",
+    "tasks add \"Buy milk\" home"
+  ]
+}

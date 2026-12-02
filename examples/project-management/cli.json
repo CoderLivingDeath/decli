@@ -1,0 +1,40 @@
+{
+  "$schema": "../../spec/schema.json",
+  "specVersion": 1,
+  "name": "pm",
+  "version": "1.0.0",
+  "description": "Manage projects stored in ./projects.json",
+  "variables": {
+    "nameMaxLength": 60
+  },
+  "storages": {
+    "projects": {
+      "type": "config",
+      "format": "json",
+      "base": "config",
+      "path": "storages/projects.json",
+      "create": "onLoad",
+      "cleanup": "never"
+    },
+    "logs": {
+      "type": "log",
+      "base": "config",
+      "path": "storages/logs/pm.log",
+      "format": "jsonl",
+      "level": "info",
+      "sink": true,
+      "create": "onLoad",
+      "cleanup": "never"
+    }
+  },
+  "commands": {
+    "$include": "./commands/index.json"
+  },
+  "hooks": [
+    {
+      "event": "onError",
+      "handler": "./hooks/errors.ts#report",
+      "priority": 10
+    }
+  ]
+}

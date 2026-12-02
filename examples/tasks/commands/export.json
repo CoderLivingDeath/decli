@@ -1,0 +1,5 @@
+{
+  "description": "Export tasks to tasks-export.json via a temp staging area",
+  "handler": "./handlers/export.ts#run",
+  "examples": ["tasks export"]
+}

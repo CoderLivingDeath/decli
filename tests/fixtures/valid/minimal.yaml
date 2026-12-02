@@ -1,0 +1,9 @@
+specVersion: 1
+name: fixture-cli
+version: "0.1.0"
+description: Minimal YAML fixture
+
+commands:
+  go:
+    description: Run the fixture command
+    handler: "./handlers/go.ts#run"

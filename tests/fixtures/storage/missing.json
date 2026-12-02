@@ -1,0 +1,21 @@
+{
+  "specVersion": 1,
+  "name": "storage-missing-cli",
+  "commands": {
+    "ping": {
+      "description": "Ping",
+      "handler": "./handlers/ping.ts#run"
+    }
+  },
+  "storages": {
+    "data": {
+      "type": "config",
+      "format": "json",
+      "base": "config",
+      "path": "missing-file.json",
+      "required": true,
+      "create": "never",
+      "cleanup": "never"
+    }
+  }
+}

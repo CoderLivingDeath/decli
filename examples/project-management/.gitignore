@@ -1,0 +1,4 @@
+storages/*
+!storages/.gitkeep
+projects.json
+logs/

@@ -1,0 +1,3 @@
+{
+  "$include": ["./commands-a.json", "./array-a.json"]
+}

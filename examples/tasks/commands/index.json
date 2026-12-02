@@ -1,0 +1,6 @@
+{
+  "add": { "$include": "./add.json" },
+  "list": { "$include": "./list.json" },
+  "done": { "$include": "./done.json" },
+  "export": { "$include": "./export.json" }
+}

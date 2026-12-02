@@ -1,0 +1,6 @@
+{
+  "same": {
+    "description": "From B",
+    "handler": "./handlers/ping.ts#run"
+  }
+}

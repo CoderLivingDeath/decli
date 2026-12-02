@@ -1,0 +1,86 @@
+{
+  "specVersion": 1,
+  "name": "runtime-cli",
+  "version": "1.0.0",
+  "description": "Runtime fixture",
+  "variables": {
+    "greeting": "Hello"
+  },
+  "commands": {
+    "greet": {
+      "description": "Greet somebody",
+      "aliases": ["hi"],
+      "handler": "./handlers/greet.ts#run",
+      "validate": "./handlers/greet.ts#validate",
+      "args": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "Person to greet",
+          "required": true
+        },
+        {
+          "name": "words",
+          "type": "string",
+          "description": "Extra words",
+          "variadic": true,
+          "default": []
+        }
+      ],
+      "options": [
+        {
+          "name": "shout",
+          "short": "s",
+          "long": "shout",
+          "type": "boolean",
+          "description": "Print in upper case",
+          "default": false
+        },
+        {
+          "name": "times",
+          "short": "t",
+          "long": "times",
+          "type": "int",
+          "description": "Repeat count",
+          "default": 1,
+          "choices": [1, 2, 3]
+        }
+      ],
+      "examples": ["runtime-cli greet World"]
+    },
+    "fail": {
+      "description": "Always fails",
+      "handler": "./handlers/fail.ts#run"
+    },
+    "ok": {
+      "description": "Do nothing successfully",
+      "aliases": ["o"],
+      "handler": "./handlers/ok.ts#run"
+    },
+    "check-env": {
+      "description": "Check env fallback",
+      "handler": "./handlers/check-env.ts#run",
+      "options": [
+        {
+          "name": "token",
+          "long": "token",
+          "type": "string",
+          "description": "Token",
+          "env": "RUNTIME_TOKEN"
+        }
+      ]
+    },
+    "neg": {
+      "description": "Accept a negative number",
+      "handler": "./handlers/neg.ts#run",
+      "args": [
+        {
+          "name": "value",
+          "type": "int",
+          "description": "Number",
+          "required": true
+        }
+      ]
+    }
+  }
+}

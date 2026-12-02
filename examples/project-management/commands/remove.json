@@ -1,0 +1,14 @@
+{
+  "description": "Delete a project",
+  "handler": "./handlers/remove.ts#run",
+  "args": [
+    {
+      "name": "id",
+      "type": "int",
+      "description": "Project id",
+      "required": true,
+      "validate": "./handlers/validation.ts#positiveId"
+    }
+  ],
+  "examples": ["pm remove 3"]
+}

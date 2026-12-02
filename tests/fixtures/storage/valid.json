@@ -1,0 +1,38 @@
+{
+  "specVersion": 1,
+  "name": "storage-validate-cli",
+  "commands": {
+    "ping": {
+      "description": "Ping",
+      "handler": "./handlers/ping.ts#run"
+    }
+  },
+  "storages": {
+    "data": {
+      "type": "config",
+      "format": "json",
+      "base": "config",
+      "path": "data.json",
+      "required": true,
+      "create": "never",
+      "cleanup": "never"
+    },
+    "envFile": {
+      "type": "env",
+      "base": "config",
+      "path": ".env",
+      "requiredKeys": ["TOKEN"],
+      "required": true,
+      "create": "never",
+      "cleanup": "never"
+    },
+    "logs": {
+      "type": "log",
+      "base": "config",
+      "path": "logs/app.log",
+      "format": "text",
+      "create": "onLoad",
+      "cleanup": "never"
+    }
+  }
+}

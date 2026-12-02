@@ -1,0 +1,10 @@
+{
+  "specVersion": 1,
+  "name": "broken-cli",
+  "commands": {
+    "go": {
+      "description": "Run",
+      "handler": "./handlers/greet.ts#missing"
+    }
+  }
+}

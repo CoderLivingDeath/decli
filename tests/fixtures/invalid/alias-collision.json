@@ -1,0 +1,16 @@
+{
+  "specVersion": 1,
+  "name": "fixture-cli",
+  "commands": {
+    "a": {
+      "description": "First command",
+      "handler": "./handlers/a.ts#run",
+      "aliases": ["x"]
+    },
+    "b": {
+      "description": "Second command",
+      "handler": "./handlers/b.ts#run",
+      "aliases": ["x"]
+    }
+  }
+}

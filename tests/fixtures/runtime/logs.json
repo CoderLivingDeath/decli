@@ -1,0 +1,11 @@
+{
+  "specVersion": 1,
+  "name": "logs-cli",
+  "description": "Logging fixture",
+  "commands": {
+    "run": {
+      "description": "Emit debug, info and warn messages",
+      "handler": "./handlers/logs.ts#run"
+    }
+  }
+}

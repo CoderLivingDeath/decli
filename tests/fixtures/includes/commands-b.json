@@ -1,0 +1,6 @@
+{
+  "ping": {
+    "description": "Ping",
+    "handler": "./handlers/ping.ts#run"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "description": "Greet somebody",
+  "handler": "./handlers/greet.ts#run",
+  "args": [
+    {
+      "name": "name",
+      "type": "string",
+      "description": "Person to greet",
+      "required": true
+    },
+    {
+      "$include": "./args-extra.json"
+    }
+  ],
+  "options": {
+    "$include": "./options.ts"
+  }
+}

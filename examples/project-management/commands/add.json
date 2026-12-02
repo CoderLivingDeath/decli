@@ -1,0 +1,57 @@
+{
+  "description": "Create a project",
+  "handler": "./handlers/add.ts#run",
+  "validate": "./handlers/add.ts#validate",
+  "args": [
+    {
+      "name": "name",
+      "type": "string",
+      "description": "Project name",
+      "required": true,
+      "validate": "./handlers/validation.ts#requiredText"
+    },
+    {
+      "name": "tags",
+      "type": "string",
+      "description": "Tags",
+      "variadic": true,
+      "default": []
+    }
+  ],
+  "options": [
+    {
+      "name": "owner",
+      "short": "o",
+      "long": "owner",
+      "type": "string",
+      "description": "Project owner",
+      "default": "unassigned"
+    },
+    {
+      "name": "priority",
+      "short": "p",
+      "long": "priority",
+      "type": "int",
+      "description": "Priority (1 = highest)",
+      "default": 2,
+      "choices": [1, 2, 3]
+    },
+    {
+      "name": "status",
+      "short": "s",
+      "long": "status",
+      "type": "string",
+      "description": "Initial status",
+      "default": "planned",
+      "choices": ["planned", "active", "done", "archived"]
+    },
+    {
+      "name": "description",
+      "short": "d",
+      "long": "description",
+      "type": "string",
+      "description": "Short description"
+    }
+  ],
+  "examples": ["pm add \"Website\" web docs -o alice -p 1"]
+}

@@ -1,0 +1,14 @@
+{
+  "description": "Show project details",
+  "handler": "./handlers/show.ts#run",
+  "args": [
+    {
+      "name": "id",
+      "type": "int",
+      "description": "Project id",
+      "required": true,
+      "validate": "./handlers/validation.ts#positiveId"
+    }
+  ],
+  "examples": ["pm show 1"]
+}

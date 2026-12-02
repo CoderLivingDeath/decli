@@ -1,0 +1,21 @@
+{
+  "specVersion": 1,
+  "name": "storage-env-missing-cli",
+  "commands": {
+    "ping": {
+      "description": "Ping",
+      "handler": "./handlers/ping.ts#run"
+    }
+  },
+  "storages": {
+    "envFile": {
+      "type": "env",
+      "base": "config",
+      "path": ".env",
+      "requiredKeys": ["MISSING"],
+      "required": true,
+      "create": "never",
+      "cleanup": "never"
+    }
+  }
+}

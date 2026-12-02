@@ -1,0 +1,8 @@
+{
+  "name": "project-management-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pm": "bun ../../src/bin/decli.ts ./cli.json"
+  }
+}

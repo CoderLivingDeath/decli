@@ -1,0 +1,9 @@
+[
+  {
+    "name": "words",
+    "type": "string",
+    "description": "Extra words",
+    "variadic": true,
+    "default": []
+  }
+]

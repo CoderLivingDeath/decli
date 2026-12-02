@@ -1,0 +1,7 @@
+{
+  "specVersion": 1,
+  "name": "duplicate-cli",
+  "commands": {
+    "$include": ["./duplicate-a.json", "./duplicate-b.json"]
+  }
+}

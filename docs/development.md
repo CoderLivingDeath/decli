@@ -1,0 +1,108 @@
+# Разработка
+
+## Требования
+
+- [Bun](https://bun.sh/) 1.4+
+- Node.js не требуется: runtime и тесты используют Bun.
+
+```bash
+bun install
+```
+
+## Команды
+
+```bash
+bun run cli <config> <command> [args...]
+bun run check
+bun x tsc --noEmit
+bun test tests
+bun test tests/runtime/run.test.ts
+bun test tests/runtime/run.test.ts -t "renders top-level help"
+bun run validate:examples
+bun run validate --storages examples/tasks/cli.json
+```
+
+`make`-таргеты:
+
+```bash
+make install
+make typecheck
+make test
+make validate
+make examples
+make clean       # данные/экспорт, логи сохраняются
+make clean-logs  # удалить логи примеров
+```
+
+`bun run validate` без файлов печатает usage и завершается с кодом `2`; передавайте файлы явно или используйте `bun run validate:examples`.
+
+## Структура
+
+```
+src/
+├── config/
+│   ├── schema.ts       # Zod-схема, константы, типы
+│   ├── formats.ts      # JSON/TOML/YAML/TS + $include
+│   └── issues.ts       # нормализация ошибок схемы
+├── runtime/
+│   ├── run.ts          # runProgram / runCli, resolvePath, lifecycle
+│   ├── parse.ts        # argv → raw
+│   ├── bind.ts         # coercion + required/choices/env/default
+│   ├── validators.ts   # value/command validators
+│   ├── hooks.ts        # жизненный цикл
+│   ├── handlers.ts     # резолв ./file.ts#export
+│   ├── context.ts      # Context / RunContext
+│   ├── logger.ts       # ctx.log, log-хуки, sinks
+│   ├── help.ts         # help/usage
+│   └── errors.ts       # UsageError/SpecError/RuntimeFailure
+├── storage/
+│   ├── registry.ts     # реестр, preflight/create/cleanup
+│   ├── paths.ts        # app/cwd/config/temp
+│   ├── storages.ts     # config/env/log/temp/custom
+│   ├── content.ts      # чтение/запись/сериализация
+│   └── env.ts          # .env-парсер
+├── bin/decli.ts        # process entrypoint
+├── validate.ts         # CLI-валидатор
+└── index.ts            # публичный API
+```
+
+## Тесты
+
+- `tests/schema.test.ts` — схема конфига, включая storages.
+- `tests/formats.test.ts` — загрузчики, `$include`, примеры.
+- `tests/includes.test.ts` — слияние, массивы, циклы, ошибки путей.
+- `tests/runtime/run.test.ts` — help/version, argv, валидаторы, хуки, вложенные команды, логи.
+- `tests/runtime/bin.test.ts` — запуск через `src/bin/decli.ts`.
+- `tests/storage.test.ts` — типы хранилищ, lifecycle, cleanup, пути, валидация.
+- `tests/cli.test.ts` — `validate.ts`, `--json`, `--storages`.
+
+Тесты не ходят в сеть и не требуют внешних сервисов. Временные каталоги создаются через `mkdtemp` и удаляются в `afterEach`.
+
+## Полезные правила
+
+- Не вызывайте `process.exit()` внутри runtime: возвращайте код.
+- Handler/validator-ссылки резолвятся относительно каталога конфига.
+- `type: "path"` резолвится относительно `cwd`.
+- `$include` раскрывается до схемы; `spec/schema.json` описывает уже раскрытый конфиг.
+- Storage-ошибки до handler → `SpecError` (`2`), внутри handler → runtime (`1`).
+- `log`-хранилища append-only; не удаляйте их без явной политики cleanup.
+- Меняя формат конфига, синхронизируйте `src/config/schema.ts`, `spec/schema.json`, `spec/spec.md`, `spec/config-types.ts` и `spec/example.*`.
+- Комментарии и документация в проекте — на русском.
+
+## Нормативная спека и реализация
+
+`spec/spec.md` — нормативный формат. `docs/architecture.md` — план/заметки, не источник истины.
+
+Известные ограничения текущей версии:
+
+- `decli build` и `src/build/` не реализованы, хотя `bundle` есть в схеме и спецификации.
+- Sandbox для обработчиков отсутствует.
+- Ротация логов отсутствует.
+
+## Проверка перед коммитом
+
+```bash
+bun x tsc --noEmit
+bun test tests
+bun run validate:examples
+```

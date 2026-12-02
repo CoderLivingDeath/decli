@@ -1,0 +1,5 @@
+storages/*
+!storages/.gitkeep
+tasks.json
+tasks-export.json
+logs/

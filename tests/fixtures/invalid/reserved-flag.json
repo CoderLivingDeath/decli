@@ -1,0 +1,18 @@
+{
+  "specVersion": 1,
+  "name": "fixture-cli",
+  "commands": {
+    "go": {
+      "description": "Run the fixture command",
+      "handler": "./handlers/go.ts#run",
+      "options": [
+        {
+          "name": "host",
+          "short": "h",
+          "type": "string",
+          "description": "Host to bind to"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "specVersion": 1,
+  "name": "storage-invalid-cli",
+  "commands": {
+    "ping": {
+      "description": "Ping",
+      "handler": "./handlers/ping.ts#run"
+    }
+  },
+  "storages": {
+    "broken": {
+      "type": "config",
+      "format": "json",
+      "base": "config",
+      "path": "broken.json",
+      "required": true,
+      "create": "never",
+      "cleanup": "never"
+    }
+  }
+}

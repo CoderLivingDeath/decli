@@ -1,0 +1,5 @@
+{
+  "values": {
+    "$include": ["./array-a.json", "./array-b.json"]
+  }
+}

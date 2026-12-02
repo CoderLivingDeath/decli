@@ -1,0 +1,31 @@
+{
+  "description": "List projects",
+  "handler": "./handlers/list.ts#run",
+  "options": [
+    {
+      "name": "all",
+      "short": "a",
+      "long": "all",
+      "type": "boolean",
+      "description": "Include done and archived projects",
+      "default": false
+    },
+    {
+      "name": "status",
+      "short": "s",
+      "long": "status",
+      "type": "string",
+      "description": "Filter by status",
+      "choices": ["planned", "active", "done", "archived"]
+    },
+    {
+      "name": "tag",
+      "short": "t",
+      "long": "tag",
+      "type": "string",
+      "description": "Filter by tag",
+      "validate": "./handlers/validation.ts#tagValue"
+    }
+  ],
+  "examples": ["pm list", "pm list --all --status active"]
+}

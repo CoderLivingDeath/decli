@@ -1,0 +1,14 @@
+{
+  "description": "Mark a task as done",
+  "handler": "./handlers/done.ts#run",
+  "args": [
+    {
+      "name": "id",
+      "type": "int",
+      "description": "Task id",
+      "required": true,
+      "validate": "./handlers/validation.ts#positiveId"
+    }
+  ],
+  "examples": ["tasks done 1"]
+}

@@ -1,0 +1,31 @@
+{
+  "specVersion": 1,
+  "name": "hooks-cli",
+  "version": "1.0.0",
+  "description": "Hooks fixture",
+  "commands": {
+    "boom": {
+      "description": "Fail on purpose",
+      "handler": "./handlers/fail.ts#run"
+    },
+    "ping": {
+      "description": "Log something",
+      "handler": "./handlers/ping.ts#run"
+    }
+  },
+  "hooks": [
+    {
+      "event": "help",
+      "handler": "./handlers/help.ts#render",
+      "priority": 10
+    },
+    {
+      "event": "log",
+      "handler": "./handlers/hooks.ts#write"
+    },
+    {
+      "event": "onError",
+      "handler": "./handlers/hooks.ts#report"
+    }
+  ]
+}

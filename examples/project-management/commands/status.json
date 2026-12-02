@@ -1,0 +1,21 @@
+{
+  "description": "Change project status",
+  "handler": "./handlers/status.ts#run",
+  "args": [
+    {
+      "name": "id",
+      "type": "int",
+      "description": "Project id",
+      "required": true,
+      "validate": "./handlers/validation.ts#positiveId"
+    },
+    {
+      "name": "value",
+      "type": "string",
+      "description": "New status",
+      "required": true,
+      "choices": ["planned", "active", "done", "archived"]
+    }
+  ],
+  "examples": ["pm status 1 active"]
+}

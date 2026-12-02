@@ -1,0 +1,19 @@
+{
+  "specVersion": 1,
+  "name": "fixture-cli",
+  "commands": {
+    "go": {
+      "description": "Run the fixture command",
+      "handler": "./handlers/go.ts#run",
+      "args": [
+        {
+          "name": "count",
+          "type": "int",
+          "description": "How many times",
+          "required": true,
+          "default": 1
+        }
+      ]
+    }
+  }
+}

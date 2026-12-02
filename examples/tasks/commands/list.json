@@ -1,0 +1,23 @@
+{
+  "description": "List tasks",
+  "handler": "./handlers/list.ts#run",
+  "options": [
+    {
+      "name": "all",
+      "short": "a",
+      "long": "all",
+      "type": "boolean",
+      "description": "Include completed tasks",
+      "default": false
+    },
+    {
+      "name": "tag",
+      "short": "t",
+      "long": "tag",
+      "type": "string",
+      "description": "Filter by tag",
+      "validate": "./handlers/validation.ts#tagValue"
+    }
+  ],
+  "examples": ["tasks list", "tasks list --all --tag docs"]
+}

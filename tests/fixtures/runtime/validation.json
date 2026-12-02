@@ -1,0 +1,79 @@
+{
+  "specVersion": 1,
+  "name": "validation-cli",
+  "description": "Value validators fixture",
+  "variables": {
+    "forbiddenName": "nobody"
+  },
+  "commands": {
+    "check": {
+      "description": "Check argument and option values",
+      "handler": "./handlers/ok.ts#run",
+      "args": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "Person to check",
+          "required": true,
+          "validate": "./handlers/validation.ts#checkName"
+        },
+        {
+          "name": "count",
+          "type": "int",
+          "description": "Count",
+          "validate": "./handlers/validation.ts#checkCount"
+        }
+      ],
+      "options": [
+        {
+          "name": "tag",
+          "long": "tag",
+          "type": "string",
+          "description": "Tag",
+          "repeatable": true,
+          "validate": "./handlers/validation.ts#checkTag"
+        },
+        {
+          "name": "mode",
+          "long": "mode",
+          "type": "string",
+          "description": "Mode",
+          "default": "safe",
+          "validate": "./handlers/validation.ts#checkMode"
+        }
+      ]
+    },
+    "default-check": {
+      "description": "An invalid default is validated",
+      "handler": "./handlers/ok.ts#run",
+      "options": [
+        {
+          "name": "mode",
+          "long": "mode",
+          "type": "string",
+          "description": "Mode",
+          "default": "unsafe",
+          "validate": "./handlers/validation.ts#checkMode"
+        }
+      ]
+    },
+    "explode": {
+      "description": "Value validator throws",
+      "handler": "./handlers/ok.ts#run",
+      "args": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "Name",
+          "required": true,
+          "validate": "./handlers/validation.ts#explode"
+        }
+      ]
+    },
+    "explode-command": {
+      "description": "Command validator throws",
+      "handler": "./handlers/ok.ts#run",
+      "validate": "./handlers/validation.ts#explodeCommand"
+    }
+  }
+}

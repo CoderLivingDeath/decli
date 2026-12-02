@@ -1,0 +1,57 @@
+{
+  "$schema": "../../spec/schema.json",
+  "specVersion": 1,
+  "name": "tasks",
+  "version": "1.0.0",
+  "description": "Tiny task tracker stored in ./tasks.json",
+  "variables": {
+    "titleMaxLength": 80
+  },
+  "storages": {
+    "tasks": {
+      "type": "config",
+      "format": "json",
+      "base": "config",
+      "path": "storages/tasks.json",
+      "create": "onLoad",
+      "cleanup": "never"
+    },
+    "logs": {
+      "type": "log",
+      "base": "config",
+      "path": "storages/logs/tasks.log",
+      "format": "jsonl",
+      "level": "info",
+      "sink": true,
+      "create": "onLoad",
+      "cleanup": "never"
+    },
+    "scratch": {
+      "type": "temp",
+      "base": "temp",
+      "kind": "dir",
+      "prefix": "tasks-",
+      "create": "onAccess",
+      "cleanup": "always"
+    },
+    "exportFile": {
+      "type": "custom",
+      "base": "config",
+      "path": "storages/tasks-export.json",
+      "kind": "file",
+      "format": "json",
+      "create": "onAccess",
+      "cleanup": "never"
+    }
+  },
+  "commands": {
+    "$include": "./commands/index.json"
+  },
+  "hooks": [
+    {
+      "event": "onError",
+      "handler": "./hooks/errors.ts#report",
+      "priority": 10
+    }
+  ]
+}

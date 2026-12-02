@@ -1,0 +1,34 @@
+{
+  "specVersion": 1,
+  "name": "nested-cli",
+  "version": "1.0.0",
+  "description": "Nested commands fixture",
+  "commands": {
+    "db": {
+      "description": "Database tools",
+      "aliases": ["data"],
+      "commands": {
+        "migrate": {
+          "description": "Run migrations",
+          "handler": "./handlers/nested.ts#migrate",
+          "options": [
+            {
+              "name": "to",
+              "long": "to",
+              "type": "string",
+              "description": "Target version"
+            }
+          ]
+        },
+        "seed": {
+          "description": "Seed data",
+          "handler": "./handlers/nested.ts#seed"
+        }
+      }
+    },
+    "ping": {
+      "description": "Ping",
+      "handler": "./handlers/nested.ts#ping"
+    }
+  }
+}

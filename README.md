@@ -101,6 +101,9 @@ decli <config> <command> [args...] [options...]
 - [Сборка](./docs/build.md) — `decli build`, ограничения и запуск бандла.
 - [Публичный API](./docs/api.md) — `runCli`, `runProgram`, `loadConfig`, `validateConfig`.
 - [Разработка](./docs/development.md) — структура проекта, тесты и проверки.
+- [Дорожная карта платформы](./docs/roadmap.md) — этапы, MVP, критерии завершения.
+- [Целевая архитектура](./docs/platform-architecture.md) — компоненты, раскладка и перенос в workspace.
+- [Архитектурные решения](./docs/adr/README.md) — ADR по форматам, ревизиям, протоколу и UI.
 - [Нормативная спецификация](./spec/spec.md) — формат `specVersion: 1`.
 - [JSON Schema](./spec/schema.json) — схема уже раскрытого конфига.
 - [Архитектурные заметки](./docs/architecture.md) — план/устройство runtime.

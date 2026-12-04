@@ -4,6 +4,8 @@
 
 `spec/spec.md` is the normative format spec (Russian). `docs/architecture.md` is a design plan, not an as-built description.
 
+Platform plans live in `docs/roadmap.md` and `docs/platform-architecture.md`; decisions are recorded in `docs/adr/`. OpenSpec specs in `openspec/specs/` are the source of truth for platform behaviour.
+
 ## Commands
 
 - Install: `bun install`
@@ -33,6 +35,7 @@
 - `src/index.ts` — public API (`runCli`, `runProgram`, `loadConfig`, `validateConfig`, types).
 - `tests/` — `schema`/`formats` unit tests plus `runtime/` integration tests. Runtime fixtures live in `tests/fixtures/runtime/`; integration tests use in-memory sinks, while CLI tests spawn `process.execPath`.
 - `examples/` — independent mini-projects using `$include`, value validators, and storages. Data/logs live in each example's `storages/` directory (`base: "config"`), not in the launch cwd.
+- `docs/roadmap.md`, `docs/platform-architecture.md`, `docs/adr/` — platform plan, target architecture and decisions. `openspec/` holds changes and the main specs.
 
 ## Non-obvious behavior
 
@@ -49,9 +52,13 @@
 - Storage validation errors before the handler are `SpecError` (`2`); storage I/O inside a handler surfaces as a runtime failure (`1`). `--storages` validates existing files without creating missing ones.
 - `decli build` is an ESM single-file MVP: only `platform: "node" | "bun"`, `embedSpec: true`, inline sourcemaps, `text`/`json` assets and `bundle.include`. CJS, deno/neutral, `embedSpec: false`, external sourcemaps and `file` assets are rejected. Storages stay external runtime files.
 
+## Platform roadmap
+
+Platform work follows `docs/roadmap.md`. OpenSpec specs in `openspec/specs/` are the source of truth for platform behaviour. Roadmap edits — removing, merging or reordering a stage, or changing its exit criteria — go through an OpenSpec change, per the `platform/delivery` capability.
+
 ## Conventions
 
 - ESM, strict TypeScript, `noUncheckedIndexedAccess`; imports are extensionless and resolve via `moduleResolution: "bundler"`.
-- Tests use `bun:test`; no network or external services.
+- Tests use `bun:test`; no network or external services, except registry integration tests, which may use a local PostgreSQL instance. Storage-layer unit tests must run without a database.
 - Source comments and spec/docs are Russian; match that style when editing them.
 - Config-format changes must be synchronized across `src/config/schema.ts`, `spec/schema.json`, `spec/spec.md`, `spec/config-types.ts`, and all four `spec/example.*` files. Tests assert JSON/TOML/YAML equivalence.

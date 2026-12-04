@@ -22,11 +22,11 @@ The client SHALL verify the archive layout, every file digest, the manifest dige
 
 #### Scenario: Digest mismatch
 - **WHEN** a downloaded archive does not match its manifest digest
-- **THEN** installation fails and the previously installed version, if any, stays active
+- **THEN** installation fails with exit code `1` and the previously installed version, if any, stays active
 
 #### Scenario: Unsigned package under strict policy
 - **WHEN** the client policy requires a trusted signature and the package has none
-- **THEN** installation is refused with a policy error
+- **THEN** installation is refused with a policy error and exit code `1`
 
 ### Requirement: Listing and removal
 `decli list` SHALL show installed applications with their versions and revisions. `decli uninstall <name>` SHALL remove the application record and its exclusive content while leaving shared content referenced by other revisions intact.
@@ -51,12 +51,12 @@ The client SHALL verify the archive layout, every file digest, the manifest dige
 - **THEN** the run uses one revision throughout and does not switch mid-execution
 
 ### Requirement: Install errors are explicit
-An unknown package, unknown version, malformed archive or unsupported manifest version SHALL fail with a non-zero exit code and an error that identifies the failed check. No partial application SHALL appear in `decli list`.
+An unknown package, unknown version, malformed archive or unsupported manifest version SHALL fail with exit code `1` and an error that identifies the failed check. No partial application SHALL appear in `decli list`.
 
 #### Scenario: Unknown version
 - **WHEN** the user installs `infra@9.9.9` and that version does not exist
-- **THEN** the command fails and the installed set is unchanged
+- **THEN** the command exits with code `1` and the installed set is unchanged
 
 #### Scenario: Unsupported manifest version
 - **WHEN** a package declares a manifest version newer than the client supports
-- **THEN** the client refuses installation and names the unsupported version
+- **THEN** the client refuses installation with exit code `1` and names the unsupported version

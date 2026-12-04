@@ -47,7 +47,7 @@ A version SHALL become visible only after all checks pass and its metadata is st
 - **THEN** the version is not listed and clients cannot resolve it
 
 #### Scenario: Partial package is not visible
-- **WHEN** a publication is retried after a failure
+- **WHEN** a publisher submits the same archive again after a failed publication
 - **THEN** clients see either the complete previous state or the complete published version
 
 #### Scenario: Success is immediately resolvable

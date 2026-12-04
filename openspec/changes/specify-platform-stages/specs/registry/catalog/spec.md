@@ -7,7 +7,7 @@ Defines the registry catalogue that lets clients discover packages and resolve v
 ## ADDED Requirements
 
 ### Requirement: Package listing and search
-The registry SHALL expose a catalogue of published package names with descriptions and latest version metadata. Search SHALL match package names case-insensitively and MAY match descriptions.
+The registry SHALL expose a catalogue of published package names with descriptions and latest resolvable version metadata. Search SHALL match package names case-insensitively and MAY match descriptions.
 
 #### Scenario: Search by name
 - **WHEN** a client searches for `inf`
@@ -29,7 +29,7 @@ For each package version the registry SHALL expose the version, manifest digest,
 - **THEN** the metadata returned for `1.2.0` is unchanged
 
 ### Requirement: Version resolution
-The registry SHALL resolve an exact `name@version` to a concrete manifest digest. It SHALL resolve `latest` to the highest published stable version at query time and SHALL return that concrete digest to the client.
+The registry SHALL resolve an exact `name@version` to a concrete manifest digest. It SHALL resolve `latest` to the highest published non-prerelease version permitted by the current visibility rules at query time and SHALL return that concrete digest to the client.
 
 #### Scenario: Exact version resolves
 - **WHEN** a client requests `infra@1.2.0`

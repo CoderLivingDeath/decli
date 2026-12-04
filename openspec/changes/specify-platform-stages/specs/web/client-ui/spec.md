@@ -15,7 +15,7 @@ Defines the local web interface that lets a user browse, install and run DeclI a
 
 #### Scenario: Non-loopback binding refused
 - **WHEN** the user requests a non-loopback host
-- **THEN** the command exits with an error instead of exposing the interface
+- **THEN** the command exits with a usage error and code `2` instead of exposing the interface
 
 ### Requirement: Application catalogue
 The client interface SHALL list applications available from the configured registry together with locally installed applications and their installed versions.
@@ -58,7 +58,7 @@ The client interface SHALL NOT expose command execution, file access or stored c
 - **THEN** the registry receives no local command output or file data
 
 ### Requirement: UI bundle acquisition
-`decli ui` SHALL obtain a client UI build compatible with the running client from the configured distribution source and SHALL cache it by version. If no cached build exists and the source is unavailable, the command SHALL fail with an explicit error naming the missing UI.
+`decli ui` SHALL obtain a separate, versioned client UI static build compatible with the running client from the configured distribution source and SHALL cache it by version. If no cached build exists and the source is unavailable, the command SHALL fail with exit code `1` and an explicit error naming the missing UI.
 
 #### Scenario: First launch downloads
 - **WHEN** `decli ui` runs with no cached UI and a reachable source
@@ -66,14 +66,14 @@ The client interface SHALL NOT expose command execution, file access or stored c
 
 #### Scenario: No cache and no network
 - **WHEN** `decli ui` runs offline with no cached UI build
-- **THEN** the command fails with a clear message instead of starting an empty interface
+- **THEN** the command exits with code `1` and a clear message instead of starting an empty interface
 
 ### Requirement: UI bundle verification and offline reuse
 Before serving a UI build, the client SHALL verify its digest and its compatibility with the client version. A mismatched or corrupted build SHALL be rejected. A verified cached build SHALL be served without network access.
 
 #### Scenario: Corrupted cache
 - **WHEN** a cached UI build no longer matches its recorded digest
-- **THEN** the client refuses to serve it and reports the corruption
+- **THEN** the client refuses to serve it, reports the corruption and exits with code `1`
 
 #### Scenario: Offline cached launch
 - **WHEN** a verified UI build is cached and the distribution source is unreachable
@@ -81,4 +81,4 @@ Before serving a UI build, the client SHALL verify its digest and its compatibil
 
 #### Scenario: Incompatible build
 - **WHEN** the available UI build requires a newer client version
-- **THEN** the client rejects it and reports the required version
+- **THEN** the client rejects it, reports the required version and exits with code `1`

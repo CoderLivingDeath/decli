@@ -7,7 +7,7 @@ Defines how publishers authenticate with a registry, where credentials live loca
 ## ADDED Requirements
 
 ### Requirement: Token login and logout
-`decli login <registry>` SHALL establish an API token for the configured registry and persist it for later requests; with the default provider the token is supplied by the user. `decli logout <registry>` SHALL remove the stored token for that registry.
+`decli login <registry>` SHALL establish an API token for the configured registry and persist it for later requests; with the default provider the token is issued by an administrator and supplied by the user at login. `decli logout <registry>` SHALL remove the stored token for that registry.
 
 #### Scenario: Login stores token
 - **WHEN** the user logs in successfully to `internal`
@@ -29,7 +29,7 @@ Registry tokens SHALL be stored outside project directories, SHALL NOT be writte
 - **THEN** no token is written into that project's files
 
 ### Requirement: Authorization for publishing
-The registry SHALL require a valid token for publish operations and SHALL reject missing, invalid or expired tokens with an authorization error. Public catalogue reads SHALL NOT require a token.
+The registry SHALL require a valid token for publish operations and SHALL reject missing, invalid, expired or revoked tokens with an authorization error. Public catalogue reads SHALL NOT require a token.
 
 #### Scenario: Publish without token
 - **WHEN** an unauthenticated client submits a publication
@@ -42,8 +42,8 @@ The registry SHALL require a valid token for publish operations and SHALL reject
 ### Requirement: Authentication errors
 An authentication failure SHALL be distinguishable from transport and not-found errors and SHALL not reveal whether a token exists for another registry.
 
-#### Scenario: Expired token
-- **WHEN** a stored token is expired
+#### Scenario: Expired or revoked token
+- **WHEN** a stored token has expired or has been revoked
 - **THEN** the client reports an authentication error and keeps the token for explicit re-login or removal
 
 #### Scenario: Wrong registry

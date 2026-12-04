@@ -29,7 +29,7 @@ The manifest SHALL declare `manifestVersion`, `name`, `version`, `revision`, `sp
 - **THEN** the package is rejected as inconsistent
 
 ### Requirement: Content addressing
-Package content SHALL be addressable as `sha256:<hex>` over the manifest, and a file's digest SHALL be computed over its bytes. Any content change SHALL produce a different digest and a different revision.
+A package manifest SHALL be addressed as `sha256:<hex>` computed over its bytes, and a file's digest SHALL be computed over its bytes. Any content change SHALL produce a different digest and a different revision.
 
 #### Scenario: Tampering changes digest
 - **WHEN** one byte of a declared file is modified after packaging
@@ -48,7 +48,7 @@ A package reference SHALL use `name@version` with a SemVer version and SHALL res
 
 #### Scenario: Invalid version is rejected
 - **WHEN** a reference uses a version that is not valid SemVer
-- **THEN** resolution fails before any download or install
+- **THEN** the client rejects it as a usage error with exit code `2` before any download or install
 
 ### Requirement: Reproducible packaging
 Packaging SHALL normalize entry order, path separators, timestamps and permissions so that the same inputs produce the same archive bytes on Windows, macOS and Linux.

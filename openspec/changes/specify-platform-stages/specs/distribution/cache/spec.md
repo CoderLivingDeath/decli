@@ -7,7 +7,7 @@ Defines the local client store that keeps installed application metadata and pac
 ## ADDED Requirements
 
 ### Requirement: Metadata and content separation
-Installed package metadata SHALL be stored in a local database, and package content SHALL be stored as content-addressed blobs. Metadata SHALL reference blobs by digest rather than by mutable path.
+Installed package metadata SHALL be stored in a local client SQLite database, and package content SHALL be stored as content-addressed blobs. Metadata SHALL reference blobs by digest rather than by mutable path.
 
 #### Scenario: Two revisions share a blob
 - **WHEN** two installed revisions contain an identical file
@@ -22,7 +22,7 @@ Content SHALL be written before metadata is committed. If the process fails mid-
 
 #### Scenario: Crash before commit
 - **WHEN** the client stops after writing blobs but before committing metadata
-- **THEN** the application is not listed and the next run can retry cleanly
+- **THEN** the application is not listed and the next install attempt can start cleanly
 
 #### Scenario: Repeated install is idempotent
 - **WHEN** the same revision is installed twice
@@ -40,15 +40,15 @@ Garbage collection SHALL delete only blobs with no metadata reference. It SHALL 
 - **THEN** blobs needed by that revision are retained
 
 ### Requirement: Integrity on access
-Before executing content from the store, the client SHALL verify that blob digests still match metadata. A mismatch SHALL fail the run with an integrity error instead of executing altered content.
+Before executing content from the store, the client SHALL verify that blob digests still match metadata. A mismatch SHALL fail the run with exit code `1` and an integrity error instead of executing altered content.
 
 #### Scenario: Blob modified on disk
 - **WHEN** a stored blob no longer matches its recorded digest
-- **THEN** the run is refused and the integrity error identifies the affected content
+- **THEN** the run is refused with exit code `1` and the integrity error identifies the affected content
 
 #### Scenario: Missing blob
 - **WHEN** metadata references a blob that is absent
-- **THEN** the run fails and reports the package as needing reinstall
+- **THEN** the run fails with exit code `1` and reports the package as needing reinstall
 
 ### Requirement: Store location
 The local store SHALL live under the application data directory selected by the client runtime and SHALL NOT be placed inside a project working directory by default.

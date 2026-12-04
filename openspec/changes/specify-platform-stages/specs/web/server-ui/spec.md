@@ -7,11 +7,11 @@ Defines the server-side web interface for browsing the registry catalogue, inspe
 ## ADDED Requirements
 
 ### Requirement: Catalogue browsing
-The server interface SHALL list published packages with their names, descriptions and latest stable versions, and SHALL support search by name.
+The server interface SHALL list published packages with their names, descriptions and latest resolvable non-prerelease versions, and SHALL support search by name.
 
 #### Scenario: Browse catalogue
 - **WHEN** an anonymous user opens the catalogue
-- **THEN** published packages are listed with their latest versions
+- **THEN** published packages are listed with their latest resolvable versions
 
 #### Scenario: Search filters the list
 - **WHEN** an anonymous user searches for a substring

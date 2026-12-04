@@ -7,7 +7,7 @@ Defines how DeclI loads and validates declarative CLI configurations across supp
 ## ADDED Requirements
 
 ### Requirement: Format selection by extension
-The loader SHALL select a parser from the configuration file extension: `.json`, `.toml`, `.yaml`/`.yml`, `.ts`/`.mts`/`.cts`, and `.js`/`.mjs`/`.cjs`. An unsupported extension SHALL be a specification error with exit code `2`.
+The loader SHALL select a parser from the configuration file extension: `.json`, `.toml`, `.yaml`/`.yml`, `.ts`/`.mts`/`.cts`, and `.js`/`.mjs`/`.cjs`. An unsupported extension SHALL be rejected and, when the configuration is run, reported as a specification error with exit code `2`.
 
 #### Scenario: Supported formats load
 - **WHEN** the same logical configuration is saved as JSON, TOML, YAML and TypeScript

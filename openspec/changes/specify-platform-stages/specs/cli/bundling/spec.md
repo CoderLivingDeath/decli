@@ -29,7 +29,7 @@ A bundle SHALL embed the resolved configuration and the handlers and validators 
 - **THEN** that token is resolved as a command, not as a configuration path
 
 ### Requirement: Supported build options
-The build SHALL support `platform: "node" | "bun"`, `embedSpec: true`, minification, inline sourcemaps, `text` and `json` asset loaders, `bundle.include`, `external`, `define` and `target`. Defaults SHALL be ESM, Node platform, minification enabled and no sourcemap.
+The build SHALL support `platform: "node" | "bun"`, `embedSpec: true`, minification, inline sourcemaps, `text` and `json` asset loaders, `bundle.include`, `external`, `define`, `target` and `legalComments: "none"`. Defaults SHALL be ESM, Node platform, minification enabled and no sourcemap.
 
 #### Scenario: Included module is bundled
 - **WHEN** a module is listed in `bundle.include` and imported by a handler
@@ -40,7 +40,7 @@ The build SHALL support `platform: "node" | "bun"`, `embedSpec: true`, minificat
 - **THEN** the bundle embeds the file contents as a string
 
 ### Requirement: Rejected build configurations
-The build SHALL reject CJS format, `deno` and `neutral` platforms, `embedSpec: false`, external sourcemaps and `dataurl`, `base64` or `file` asset loaders with a specification error and exit code `2`.
+The build SHALL reject CJS format, `deno` and `neutral` platforms, `embedSpec: false`, external sourcemaps, `legalComments` other than `none`, and `dataurl`, `base64` or `file` asset loaders with a specification error and exit code `2`.
 
 #### Scenario: CJS is rejected
 - **WHEN** the configuration selects `format: "cjs"`
@@ -51,7 +51,7 @@ The build SHALL reject CJS format, `deno` and `neutral` platforms, `embedSpec: f
 - **THEN** the build fails because single-file mode cannot emit a second file
 
 ### Requirement: Storage files stay external
-A bundle SHALL NOT embed storage contents or storage paths as fixed assets. Storages declared by the configuration SHALL be resolved at runtime using the same base rules as the unbundled runtime.
+A bundle SHALL NOT embed storage file contents and SHALL NOT freeze resolved storage locations. Storages declared by the configuration SHALL be resolved at runtime using the same base rules as the unbundled runtime.
 
 #### Scenario: Storage data is not bundled
 - **WHEN** a configuration declares a `config` storage with existing data
@@ -59,4 +59,4 @@ A bundle SHALL NOT embed storage contents or storage paths as fixed assets. Stor
 
 #### Scenario: Relative base works from bundle
 - **WHEN** a bundled CLI declares a storage with `base: "config"`
-- **THEN** the path resolves from the embedded specification location as the runtime defines
+- **THEN** the path resolves relative to the bundle file's directory, matching the unbundled `config` base rule

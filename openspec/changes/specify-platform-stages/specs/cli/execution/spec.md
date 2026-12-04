@@ -22,7 +22,7 @@ The runner SHALL accept `decli <config> <command> [args...] [options...]`, where
 - **THEN** the aliased command executes with the same binding rules
 
 ### Requirement: Argument tokenization
-The parser SHALL support `--name value`, `--name=value`, `--no-name` for booleans, short flags with attached or separate values, grouped boolean short flags, and `--` to terminate option parsing. A token that looks like a negative number SHALL be treated as a positional value. Unknown options and extra positionals SHALL be usage errors.
+The parser SHALL support `--name value`, `--name=value`, `--no-name` for booleans, short flags with attached or separate values, grouped boolean short flags, and `--` to terminate option parsing. A token such as `-5` SHALL be treated as a positional value unless its first character is a declared short flag. Unknown options and extra positionals SHALL be usage errors.
 
 #### Scenario: Option terminator
 - **WHEN** the user passes `--` followed by values beginning with a dash
@@ -33,7 +33,7 @@ The parser SHALL support `--name value`, `--name=value`, `--no-name` for boolean
 - **THEN** the run fails with a usage error, prints usage and exits with code `2`
 
 ### Requirement: Value binding and precedence
-The runtime SHALL convert raw tokens to the declared type (`string`, `int`, `float`, `boolean`, `path`, `json`) and SHALL apply values in the order CLI, environment, default. `required` SHALL be checked after defaults and environment are applied, and `choices` SHALL be checked after conversion. Variadic and repeatable values SHALL arrive as arrays.
+The runtime SHALL convert raw tokens to the declared type (`string`, `int`, `float`, `boolean`, `path`, `json`) and SHALL apply values in the order CLI, environment, default. `required` SHALL be checked after defaults and environment are applied, and `choices` SHALL be checked for CLI and environment values after conversion. Variadic and repeatable values SHALL arrive as arrays.
 
 #### Scenario: Environment supplies missing option
 - **WHEN** an option declares `env` and the CLI omits it
@@ -66,7 +66,7 @@ Hooks SHALL run for `beforeParse`, `afterParse`, `beforeRun`, `afterRun`, `help`
 - **THEN** that message is not written to the output sink
 
 ### Requirement: Exit codes
-A successful run SHALL exit with `0`; a usage, specification or validation error SHALL exit with `2`; an exception from a handler, validator or hook SHALL exit with `1`. A numeric handler return SHALL be clamped to `0..255` and used as the exit code.
+A successful run SHALL exit with `0`; a usage, specification or validation error SHALL exit with `2`; an uncaught exception from a handler or hook SHALL exit with `1`. A value or command validator that throws SHALL be reported as a usage error with exit code `2`. A numeric handler return SHALL be clamped to `0..255` and used as the exit code.
 
 #### Scenario: Handler throws
 - **WHEN** a handler throws an uncaught error

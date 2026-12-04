@@ -32,4 +32,4 @@
 ## Workflow follow-up
 
 - Archive the change after review so `platform/contracts` and `platform/delivery` become baseline main specs.
-- Start `backfill-core-specs` (stage 01) before any stage-02 planning that touches existing runtime behaviour.
+- Archive `specify-platform-stages` after review so the stage-01 baseline specs also become main specs.

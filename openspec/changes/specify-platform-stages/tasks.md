@@ -21,7 +21,7 @@
 
 - [x] 4.1 Verify deferred features are absent: release channels, RBAC groups, OIDC/SSO implementation, config/TypeScript editors, audit views, distributed workers, retry policies, multi-agent orchestration and advanced policy engines; remove any accidental requirement that specifies them.
 - [x] 4.2 Verify the resolved decisions are reflected consistently: API tokens behind a provider interface (`registry/auth`), PostgreSQL as the only registry database (no server SQLite), a separately downloaded and cached UI bundle (`web/client-ui`), and a `stream.hello` SemVer handshake (`streaming/events`); check that ADR-0008–0011 and the specs agree.
-- [x] 4.3 Verify stage 01 specs introduce no new runtime behaviour beyond the current implementation; any requirement without a matching test or observable behaviour is either removed or flagged for `backfill-core-specs`.
+- [x] 4.3 Verify stage 01 specs introduce no new runtime behaviour beyond the current implementation; any requirement without a matching test or observable behaviour is either removed or flagged for a later stage change.
 
 ## 5. Validation
 

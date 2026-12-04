@@ -29,11 +29,11 @@ Every stage SHALL be implemented through one or more OpenSpec changes that carry
 - **THEN** it extends earlier capabilities through deltas instead of rewriting their committed history
 
 ### Requirement: Every stage declares an MVP cut
-A stage SHALL name the minimal subset that ships first, the items deliberately deferred and the reason for deferral. Deferred items SHALL remain tracked in the roadmap rather than disappearing.
+A stage SHALL name the minimal subset that ships first and the items deliberately deferred. Deferred items SHALL remain tracked in the roadmap with when they will be revisited rather than disappearing.
 
 #### Scenario: Deferred item stays visible
 - **WHEN** a stage ships without one of its planned features
-- **THEN** the roadmap lists that feature as deferred with the stage that will pick it up
+- **THEN** the roadmap lists that feature as deferred with the timing or the stage that will pick it up
 
 #### Scenario: MVP is independently useful
 - **WHEN** the MVP of a stage ships

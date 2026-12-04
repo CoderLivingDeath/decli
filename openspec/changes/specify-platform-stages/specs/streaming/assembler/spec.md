@@ -7,7 +7,7 @@ Defines how a DeclI application is assembled incrementally from events, when its
 ## ADDED Requirements
 
 ### Requirement: Incremental lifecycle
-After a valid `stream.hello` handshake, the assembler SHALL apply events according to the lifecycle `cli.create` → `command.create` → (`script.create` → zero or more `script.append` → `script.seal`) → `command.bind` → `command.commit`. Each event SHALL apply to an existing entity; an event for an unknown identifier SHALL be rejected.
+After a valid `stream.hello` handshake, the assembler SHALL apply events according to the lifecycle `cli.create` → `command.create` → (`script.create` → zero or more `script.append` → `script.seal`) → `command.bind` → `command.commit`. Each non-create event SHALL apply to an existing entity; create events introduce one. An event for an unknown identifier SHALL be rejected.
 
 #### Scenario: Command assembled incrementally
 - **WHEN** a stream creates a command, appends a script, seals it, binds it and commits it

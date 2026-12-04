@@ -40,12 +40,12 @@ The generator SHALL only propose steps. It SHALL NOT execute commands, write to 
 - **THEN** it executes on the client machine under the local execution policy
 
 ### Requirement: Generation failure
-If the generator is unavailable or returns an invalid response, the workflow SHALL stop at the last completed step, SHALL preserve its state and results, and SHALL report the generation failure. Completed steps SHALL NOT be rolled back.
+If the generator is unavailable or returns an invalid response, the workflow SHALL stop at the last completed step, SHALL preserve its state and results, and SHALL report the generation failure. Completed steps SHALL NOT be rolled back. The workflow process SHALL exit with code `1`.
 
 #### Scenario: Generator unavailable
 - **WHEN** the generator cannot be reached after a successful step
-- **THEN** the workflow pauses with the completed step recorded
+- **THEN** the workflow pauses with the completed step recorded and exits with code `1`
 
 #### Scenario: Malformed response
 - **WHEN** the generator response is not a valid proposal or stop decision
-- **THEN** the workflow reports the malformed response and does not guess a step
+- **THEN** the workflow reports the malformed response, does not guess a step and exits with code `1`

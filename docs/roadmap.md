@@ -23,7 +23,7 @@
 
 | # | Этап | Статус | Основной результат |
 |---|---|---|---|
-| 01 | Core Runtime | реализован, спеки не зафиксированы | Декларативный runtime, хранилища, сборка |
+| 01 | Core Runtime | реализован, спеки в `specify-platform-stages` | Декларативный runtime, хранилища, сборка |
 | 02 | Registry & Client | план | Установка, запуск и публикация пакетов |
 | 03 | Web Interfaces | план | Клиентский и серверный веб-интерфейсы |
 | 04 | Streaming Runtime | план | Потоковое создание и ревизии команд |
@@ -69,7 +69,7 @@ flowchart LR
 - [ ] `bun run validate:examples` и `make validate` проходят.
 - [ ] Один и тот же CLI работает из JSON, TOML, YAML и TS-конфига с одинаковым результатом.
 - [ ] `decli build` даёт один ESM-файл, который запускается без каталога `spec/`.
-- [ ] Изменение `backfill-core-specs` заархивировано, способности `cli/*` есть в `openspec/specs/`.
+- [ ] Изменение `specify-platform-stages` заархивировано, способности `cli/*` есть в `openspec/specs/`.
 - [ ] Публичный API (`runCli`, `runProgram`, `loadConfig`, `validateConfig`, `buildBundle`) покрыт контрактными тестами.
 
 ### Этап 02. Registry & Client
@@ -88,7 +88,7 @@ flowchart LR
 - Обновление установленных пакетов — после MVP этапа 02.
 - Каналы релизов (`stable`, `beta`, …) — после MVP этапа 02.
 - RBAC-группы — после MVP этапа 02, до серверного UI этапа 03.
-- UI аудита — этап 03.
+- UI аудита — этап 03, после MVP.
 - Каналы обновления и политики автообновления — после MVP этапа 02.
 - S3-хранилище пакетов — после MVP этапа 02.
 
@@ -108,7 +108,7 @@ flowchart LR
 **MVP:**
 
 - Client Web UI на `http://127.0.0.1:7373`: каталог, установка/запуск, формы из спецификации; статическая сборка скачивается с настроенного источника, проверяется по digest и кэшируется.
-- Server Web UI: каталог пакетов и просмотр публикаций.
+- Server Web UI: каталог пакетов, просмотр публикаций, форма публикации и управление видимостью версий.
 - Общие `ui-kit` и `ui-forms`.
 
 **Отложено:**
@@ -126,6 +126,8 @@ flowchart LR
 - [ ] Установка и запуск из UI дают тот же результат и код выхода, что и CLI.
 - [ ] `decli ui` скачивает и кэширует UI-сборку; повторный запуск без сети работает; повреждённый кэш отклоняется.
 - [ ] Серверный UI показывает опубликованный пакет и его ревизию.
+- [ ] Аутентифицированный публикатор загружает архив через серверный UI и видит ошибки проверки.
+- [ ] Администратор меняет видимость версии; скрытая версия не попадает в `latest`, но ставится по точной ссылке.
 
 ### Этап 04. Streaming Runtime
 
@@ -221,7 +223,7 @@ flowchart LR
 
 | Этап | Изменение | Способности |
 |---|---|---|
-| 01 | `backfill-core-specs` | `cli/config`, `cli/execution`, `cli/storages`, `cli/bundling` |
+| 01 | `specify-platform-stages` | `cli/config`, `cli/execution`, `cli/storages`, `cli/bundling` |
 | 02 | `add-package-manifest` | `distribution/package-format` |
 | 02 | `add-local-package-client` | `distribution/install`, `distribution/cache` |
 | 02 | `add-registry-service` | `registry/catalog`, `registry/publishing`, `registry/auth` |
@@ -230,11 +232,11 @@ flowchart LR
 | 04 | `add-streaming-protocol` | `streaming/events`, `streaming/assembler`, `streaming/revisions` |
 | 05 | `add-workflow-engine` | `workflow/steps`, `workflow/state` |
 | 06 | `add-adaptive-generation` | `generation/next-step`, `generation/ai-adapter` |
-| 07 | `add-extended-codecs` | `streaming/cbor`, `streaming/yaml`, `distribution/xml-sfc` |
+| 07 | `add-extended-codecs` | `streaming/cbor`, `streaming/yaml`, `streaming/events`, `distribution/xml-sfc`, `cli/config` |
 
 Правила:
 
-- `backfill-core-specs` обязателен до первого изменения этапа 02, которое затрагивает существующее поведение runtime.
+- `specify-platform-stages` покрывает базовые спеки этапа 01; отдельное изменение `backfill-core-specs` не требуется.
 - Механический перенос в workspace (`apps/*`, `packages/*`) — отдельное изменение, без поведенческих delta-спек.
 - Имена способностей из таблицы используются в proposal и specs соответствующего изменения.
 

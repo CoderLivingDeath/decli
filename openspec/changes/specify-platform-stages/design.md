@@ -7,7 +7,7 @@ See `proposal.md` — Why. This change writes 24 capability specs in one plannin
 - `docs/roadmap.md` already maps stages to changes and capability paths; `platform/contracts` and `platform/delivery` are the cross-cutting baseline.
 - Stage 01 is implemented in `src/config`, `src/runtime`, `src/storage` and `src/build`, with 155 passing tests. Its specs must describe observed behaviour, not aspirations.
 - Stages 02–07 are not implemented. Their specs are normative MVP targets taken from the roadmap, ADRs and concept, and must not imply that the features already exist.
-- Four design questions remain deliberately open (auth provider, registry database, client UI packaging, event schema versioning). Specs must state the contract without choosing an answer.
+- Four design questions were open at planning start and are now resolved in ADR-0008–0011: auth provider, registry database, client UI packaging and event schema versioning.
 - OpenSpec specs describe observable behaviour; implementation choices belong in `design.md`, ADRs and stage-level changes.
 
 ## Goals / Non-Goals
@@ -107,10 +107,10 @@ Verification is static and repeatable:
 
 ## Migration Plan
 
-1. Land this change as specs only; no code or docs outside `openspec/` change.
+1. Land this change: specs plus the roadmap, architecture, ADR, AGENTS and README updates; no runtime code changes.
 2. Archive after review; the 24 deltas become main specs.
 3. Stage 02–07 changes extend the relevant capabilities with ADDED/MODIFIED deltas and must not redefine `platform/contracts`.
-4. `backfill-core-specs` from the roadmap is superseded by the stage-01 specs in this change; the roadmap entry can be marked done after archive.
+4. The stage-01 specs in this change replace the planned `backfill-core-specs`; the roadmap already points stage 01 at this change. Archive before stage-02 changes.
 5. Rollback before archive is a revert of the change directory.
 
 ## Open Questions

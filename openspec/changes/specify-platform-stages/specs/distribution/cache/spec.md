@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the local client store that keeps installed application metadata and package content consistent across installs, updates, crashes and concurrent runs.
+Defines the local client store that keeps installed application metadata and package content consistent across installs, uninstalls, crashes and concurrent runs.
 
 ## ADDED Requirements
 

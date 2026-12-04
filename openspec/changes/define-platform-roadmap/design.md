@@ -42,9 +42,9 @@ Stages follow the concept's order. Each stage must be independently useful at it
 
 | # | Stage | MVP cut | Deferred |
 |---|---|---|---|
-| 01 | Core Runtime (exists) | Backfill capability specs for config, execution, storages, bundling | i18n, nested commands, watch mode, `--dry-run` |
-| 02 | Registry & Client | Local archive install/list/run/uninstall; one remote registry with publish/search and token auth; digest + Ed25519 signatures | Channels, RBAC groups, audit UI, update channels, S3 backend |
-| 03 | Web Interfaces | Client Web UI on `127.0.0.1:7373` with catalog, install/run, generated forms; server catalog + publish view | Config/TypeScript editors, audit views, form designer |
+| 01 | Core Runtime (exists) | Capability specs for config, execution, storages, bundling, delivered by `specify-platform-stages` | i18n, watch mode, `--dry-run` |
+| 02 | Registry & Client | Local archive install/list/run/uninstall; one remote registry with publish/search and token auth; digest + Ed25519 signatures | Channels, RBAC groups, OIDC/SSO, package updates, audit UI (stage 03), update channels, S3 backend |
+| 03 | Web Interfaces | Client Web UI on `127.0.0.1:7373` with catalog, install/run, generated forms; server catalog, publish view and version visibility | Client UI preloading, config/TypeScript editors, audit views, form designer |
 | 04 | Streaming Runtime | JSONL over stdio and HTTP streaming: create/append/seal/commit, dynamic command registry, revision lock | CBOR, YAML stream, reconnection/resume, parallel streams |
 | 05 | Workflow Engine | Linear step graph with persisted state and resume | Adaptive branching, distributed workers, retries policies |
 | 06 | Adaptive Generation | Server-generated next step from an execution result, AI tool adapter contract | Multi-agent orchestration, model-specific adapters |
@@ -85,7 +85,7 @@ Alternatives: mutable "latest" pointers as the execution unit (rejected — brea
 
 ### D7. Protocol envelope and codec ordering
 
-All events share one envelope: `seq` (monotonic per stream), `type` (`cli.*`, `command.*`, `script.*`, `workflow.*`, `step.*`, `execution.*`, `stream.*`), `id`, optional `revision`, optional `replyTo`, and a codec-specific payload. JSONL is the first codec (stage 04) because it is inspectable, diffable and testable without extra dependencies. CBOR sequences and YAML streams are stage 07 adapters over the same envelope. Transports are adapters too: stdio and HTTP streaming first, SSE/WebSocket when a UI needs them.
+All events share one envelope: `seq` (monotonic per stream), `type` (`cli.*`, `command.*`, `script.*`, `dependency.*`, `storage.*`, `workflow.*`, `step.*`, `execution.*`, `stream.*`), `id`, optional `revision`, optional `replyTo`, and a codec-specific payload. JSONL is the first codec (stage 04) because it is inspectable, diffable and testable without extra dependencies. CBOR sequences and YAML streams are stage 07 adapters over the same envelope. Transports are adapters too: stdio and HTTP streaming first, SSE/WebSocket when a UI needs them.
 
 Alternatives: CBOR first (rejected — opaque in tests and docs); protobuf (rejected — schema toolchain cost, poor human debugging). Consequence: the envelope's field names become a compatibility surface; changes require a versioned event schema.
 
@@ -107,7 +107,7 @@ Each row is a separate OpenSpec change; names are proposals, not commitments.
 
 | Stage | Change | Capabilities |
 |---|---|---|
-| 01 | `backfill-core-specs` | `cli/config`, `cli/execution`, `cli/storages`, `cli/bundling` |
+| 01 | `specify-platform-stages` | `cli/config`, `cli/execution`, `cli/storages`, `cli/bundling` |
 | 02 | `add-package-manifest` | `distribution/package-format` |
 | 02 | `add-local-package-client` | `distribution/install`, `distribution/cache` |
 | 02 | `add-registry-service` | `registry/catalog`, `registry/publishing`, `registry/auth` |
@@ -116,9 +116,9 @@ Each row is a separate OpenSpec change; names are proposals, not commitments.
 | 04 | `add-streaming-protocol` | `streaming/events`, `streaming/assembler`, `streaming/revisions` |
 | 05 | `add-workflow-engine` | `workflow/steps`, `workflow/state` |
 | 06 | `add-adaptive-generation` | `generation/next-step`, `generation/ai-adapter` |
-| 07 | `add-extended-codecs` | `streaming/cbor`, `streaming/yaml`, `distribution/xml-sfc` |
+| 07 | `add-extended-codecs` | `streaming/cbor`, `streaming/yaml`, `streaming/events`, `distribution/xml-sfc`, `cli/config` |
 
-Stage 01's backfill is mandatory before stage 02 changes any core behaviour: without baseline specs, stage-02 deltas would silently redefine existing grammar instead of extending it.
+The stage-01 baseline specs are delivered by `specify-platform-stages`; a separate backfill change is no longer required. Stage-02 changes must extend those specs instead of redefining existing grammar.
 
 ## Risks / Trade-offs
 
@@ -135,7 +135,7 @@ Stage 01's backfill is mandatory before stage 02 changes any core behaviour: wit
 ## Migration Plan
 
 1. Land this change: documents only, no code movement. Rollback = revert the docs commit.
-2. Backfill stage-01 specs (`backfill-core-specs`) so later deltas have a baseline.
+2. Stage-01 baseline specs are delivered by `specify-platform-stages` so later deltas have a baseline.
 3. Implement stage 02 in three changes: manifest, local client, registry. The manifest change is format-only; the client change adds `decli install|run|list|uninstall`; the registry change adds `publish|search|login`.
 4. Perform the workspace migration as its own mechanical change after stage-02 behaviour is specified but before registry service code grows.
 5. Later stages add packages without editing earlier capability specs except through deltas.

@@ -75,7 +75,7 @@ Stage 07 — extended distribution:
 
 ## Impact
 
-- OpenSpec only: 24 delta specs plus this change's planning artifacts. No `src/`, `tests/`, `spec/`, `examples/`, dependency or documentation changes.
+- OpenSpec: 24 delta specs plus planning artifacts. Documentation updated alongside: `docs/roadmap.md`, `docs/platform-architecture.md`, `docs/adr/`, `AGENTS.md` and `README.md`. No changes to `src/`, `tests/`, `spec/`, `examples/` or dependencies.
 - After archive, these become baseline main specs. Later stage changes must extend them through delta specs instead of redefining behaviour.
 - Stage-01 specs become the compatibility baseline: stage 02–07 changes must prove they preserve config formats, execution grammar and exit codes.
 - The four stage-planning questions are resolved (ADR-0008–0011): API tokens behind a provider interface, PostgreSQL for the registry, a separately downloaded client UI bundle, and a SemVer `stream.hello` handshake. Affected specs and the roadmap reflect these decisions.

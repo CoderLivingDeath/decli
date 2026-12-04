@@ -26,7 +26,7 @@
 ## 5. Validation
 
 - [x] 5.1 Run `openspec validate specify-platform-stages --strict` and verify the change is valid with no warnings.
-- [x] 5.2 Run `git status --short` and verify the change touches only `openspec/`, `docs/roadmap.md`, `docs/platform-architecture.md`, `docs/adr/` and `AGENTS.md`; verify no `src/`, `tests/`, `spec/` or `examples/` changes, and run `bun test tests` to confirm 155 tests still pass.
+- [x] 5.2 Run `git status --short` and verify the change touches only `openspec/`, `docs/roadmap.md`, `docs/platform-architecture.md`, `docs/adr/`, `AGENTS.md` and `README.md`; verify no `src/`, `tests/`, `spec/` or `examples/` changes, and run `bun test tests` to confirm 155 tests still pass.
 - [x] 5.3 Re-read `proposal.md`, `design.md` and the 24 specs together; verify the capability list, stage grouping and deferred boundaries agree, and correct any mismatch.
 
 ## Workflow follow-up

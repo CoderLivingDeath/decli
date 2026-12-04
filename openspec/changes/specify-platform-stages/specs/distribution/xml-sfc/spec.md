@@ -6,6 +6,17 @@ Defines the single-file XML application format that keeps configuration and scri
 
 ## ADDED Requirements
 
+### Requirement: Entry point and extension
+An XML application SHALL use the `.decli.xml` extension. A path with that extension SHALL be routed to the XML application loader instead of being rejected as an unsupported configuration format.
+
+#### Scenario: XML application selected
+- **WHEN** the user passes a file ending with `.decli.xml`
+- **THEN** the XML loader parses it as a single-file application
+
+#### Scenario: Plain XML is not a configuration
+- **WHEN** a configuration path ends with `.xml` but not `.decli.xml`
+- **THEN** the configuration loader rejects it as unsupported
+
 ### Requirement: Document structure
 An XML application SHALL have a `<decli>` root containing exactly one `<config lang="...">` element and zero or more `<script lang="..." id="...">` elements. Configuration and script bodies SHALL be CDATA sections.
 

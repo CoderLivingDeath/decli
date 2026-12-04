@@ -33,7 +33,7 @@ Every stream SHALL begin with a `stream.hello` event carrying `streamId`, `proto
 - **THEN** the consumer rejects the stream
 
 ### Requirement: Compatible protocol evolution
-Within one major version, a producer MAY add optional fields and announce new event types through the handshake capabilities, but SHALL NOT remove, rename or change the meaning of existing fields or event types. A consumer SHALL ignore unknown optional fields and unannounced capabilities, and SHALL reject event types outside the negotiated set.
+Within one major version, a producer MAY add optional fields and announce new event types through the handshake capabilities, but SHALL NOT remove, rename or change the meaning of existing fields or event types. A consumer SHALL ignore unknown optional fields and unknown capabilities, and SHALL reject event types outside the negotiated set.
 
 #### Scenario: Optional field ignored
 - **WHEN** an event carries an envelope field the consumer does not know
@@ -92,11 +92,19 @@ A consumer SHALL use the combination of `streamId`, `seq` and event `id` to prev
 - **THEN** the consumer rejects the second event as a conflict
 
 ### Requirement: Codec and transport neutrality
-The same logical event stream SHALL produce the same decoded events and validation outcome regardless of codec or transport. Transport or codec metadata SHALL NOT change event semantics.
+The same logical event stream SHALL produce the same decoded events and validation outcome regardless of codec or transport. Supported transports SHALL include stdio, HTTP streaming, SSE and WebSocket. Transport or codec metadata SHALL NOT change event semantics.
 
 #### Scenario: Transport swap
 - **WHEN** a stream is delivered over stdio and again over HTTP streaming
 - **THEN** both consumers observe the same events in the same order
+
+#### Scenario: SSE transport
+- **WHEN** the same stream is delivered over SSE
+- **THEN** the consumer observes the same events and validation outcome
+
+#### Scenario: WebSocket transport
+- **WHEN** the same stream is delivered over WebSocket
+- **THEN** the consumer observes the same events and validation outcome
 
 #### Scenario: Codec swap
 - **WHEN** the same events are encoded as JSONL and as another supported codec

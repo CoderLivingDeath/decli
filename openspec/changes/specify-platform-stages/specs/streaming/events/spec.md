@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the common event envelope and JSONL encoding used by streaming assembly and workflow execution, independent of transport and future binary codecs.
+Defines the common event envelope and JSONL encoding used by streaming assembly and workflow execution, independent of transport and future codecs.
 
 ## ADDED Requirements
 
@@ -33,7 +33,7 @@ Every stream SHALL begin with a `stream.hello` event carrying `streamId`, `proto
 - **THEN** the consumer rejects the stream
 
 ### Requirement: Compatible protocol evolution
-Within one major version, a producer MAY add optional fields and announce new event types through the handshake capabilities. A consumer SHALL ignore unknown optional fields and unannounced capabilities, and SHALL reject event types outside the negotiated set.
+Within one major version, a producer MAY add optional fields and announce new event types through the handshake capabilities, but SHALL NOT remove, rename or change the meaning of existing fields or event types. A consumer SHALL ignore unknown optional fields and unannounced capabilities, and SHALL reject event types outside the negotiated set.
 
 #### Scenario: Optional field ignored
 - **WHEN** an event carries an envelope field the consumer does not know
@@ -48,7 +48,7 @@ Within one major version, a producer MAY add optional fields and announce new ev
 - **THEN** the consumer rejects the stream with an unknown-type error
 
 ### Requirement: Sequence validation
-A consumer SHALL reject an event whose `seq` is not the next expected value, and SHALL report the stream and the expected value. Events after the rejected one SHALL NOT be applied.
+A consumer SHALL reject an event whose `seq` is not the next expected value, and SHALL report the stream identifier and the expected value. Events after the rejected one SHALL NOT be applied.
 
 #### Scenario: Gap in stream
 - **WHEN** the consumer expects sequence `5` and receives `7`
@@ -56,7 +56,7 @@ A consumer SHALL reject an event whose `seq` is not the next expected value, and
 
 #### Scenario: Duplicate sequence
 - **WHEN** the same sequence number arrives twice
-- **THEN** the duplicate is not applied twice
+- **THEN** the second event is rejected as out of order and is not applied twice
 
 ### Requirement: Event namespaces
 Event types SHALL use the namespaces `cli.*`, `command.*`, `script.*`, `dependency.*`, `storage.*`, `workflow.*`, `step.*`, `execution.*` and `stream.*`. An event type that is neither standard nor negotiated in the handshake SHALL be rejected.
@@ -81,11 +81,11 @@ The JSONL codec SHALL encode one event per line as a UTF-8 JSON object. Blank li
 - **THEN** decoding fails and reports the line number
 
 ### Requirement: Idempotent replay protection
-A consumer SHALL use the combination of stream identity, `seq` and event `id` to prevent applying the same event twice. Replayed events SHALL be ignored or reported without changing assembled state.
+A consumer SHALL use the combination of `streamId`, `seq` and event `id` to prevent applying the same event twice. Replayed events SHALL NOT change assembled state, and the consumer SHALL report the duplicate.
 
-#### Scenario: Reconnect replay
-- **WHEN** a producer replays already delivered events after reconnecting
-- **THEN** the consumer does not register duplicate commands or revisions
+#### Scenario: Repeated delivery
+- **WHEN** a producer delivers events that were already delivered earlier in the same stream
+- **THEN** the consumer reports the duplicate and does not register duplicate commands or revisions
 
 #### Scenario: Event id reused with new content
 - **WHEN** two different events share an `id` in the same stream
@@ -100,4 +100,4 @@ The same logical event stream SHALL produce the same decoded events and validati
 
 #### Scenario: Codec swap
 - **WHEN** the same events are encoded as JSONL and as another supported codec
-- **THEN** decoded event types, identifiers, sequences and payloads match
+- **THEN** decoded event types, identifiers, sequences, revision references and payloads match

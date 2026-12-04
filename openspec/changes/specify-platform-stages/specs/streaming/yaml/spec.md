@@ -29,7 +29,7 @@ The decoder SHALL reject custom tags, executable or object-constructing tags, an
 - **THEN** decoding fails and reports the document index
 
 ### Requirement: Envelope equivalence
-Decoding a YAML stream SHALL produce the same event types, identifiers, sequence numbers, revisions and payloads as the equivalent JSONL stream.
+Decoding a YAML stream SHALL produce the same event types, identifiers, sequence numbers, revision references and payloads as the equivalent JSONL stream.
 
 #### Scenario: Same logical stream
 - **WHEN** one stream is encoded as JSONL and YAML

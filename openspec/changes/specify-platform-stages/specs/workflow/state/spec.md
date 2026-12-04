@@ -2,12 +2,12 @@
 
 ## Purpose
 
-Defines how workflow progress is persisted, resumed after interruption and isolated between runs so a failed process does not lose completed work or corrupt other runs.
+Defines how workflow progress is persisted, resumed after interruption and isolated between workflow runs so a failed process does not lose completed work or corrupt other workflow runs.
 
 ## ADDED Requirements
 
 ### Requirement: Persist after each step
-The workflow engine SHALL persist the run state after every completed step, including completed step ids and their results. State SHALL be durable before the next step starts.
+The workflow engine SHALL persist the workflow run state after every completed step, including completed step ids and their results. State SHALL be durable before the next step starts.
 
 #### Scenario: State after first step
 - **WHEN** the first of three steps completes
@@ -18,21 +18,21 @@ The workflow engine SHALL persist the run state after every completed step, incl
 - **THEN** the completed step is already durable
 
 ### Requirement: Resume from last completed step
-A new process SHALL be able to resume an interrupted run from the last completed step. Completed steps SHALL NOT execute again during the same run.
+A new process SHALL be able to resume an interrupted workflow run from the last completed step. Completed steps SHALL NOT execute again during the same workflow run.
 
 #### Scenario: Resume after interruption
-- **WHEN** a run is interrupted after step two and resumed
+- **WHEN** a workflow run is interrupted after step two and resumed
 - **THEN** execution continues with step three
 
 #### Scenario: Repeated resume is safe
-- **WHEN** resume is requested twice for the same run
+- **WHEN** resume is requested twice for the same workflow run
 - **THEN** completed steps remain completed and are not duplicated
 
-### Requirement: Run isolation
-Each workflow run SHALL have its own identity and state. State from one run SHALL NOT be read or modified by another run of the same or a different workflow.
+### Requirement: Workflow run isolation
+Each workflow run SHALL have its own identity and state. State from one workflow run SHALL NOT be read or modified by another workflow run, whether it belongs to the same workflow or a different one.
 
-#### Scenario: Two runs of one workflow
-- **WHEN** the same workflow is started twice with different run ids
+#### Scenario: Two workflow runs
+- **WHEN** the same workflow is started twice with different workflow run ids
 - **THEN** their completed steps and results remain separate
 
 #### Scenario: Different workflow ids
@@ -44,7 +44,7 @@ If persisted state is unreadable or was written by an incompatible state version
 
 #### Scenario: Corrupt state file
 - **WHEN** the state cannot be parsed
-- **THEN** resume fails and reports the corrupted run
+- **THEN** resume fails and reports the corrupted workflow run
 
 #### Scenario: Incompatible version
 - **WHEN** the state version is newer than the engine supports

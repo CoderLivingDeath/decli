@@ -51,12 +51,16 @@ A package reference SHALL use `name@version` with a SemVer version and SHALL res
 - **THEN** the client rejects it as a usage error with exit code `2` before any download or install
 
 ### Requirement: Reproducible packaging
-Packaging SHALL normalize entry order, path separators, timestamps and permissions so that the same inputs produce the same archive bytes on Windows, macOS and Linux.
+Packaging SHALL normalize entry order, path separators, timestamps and permissions. When `createdAt` is supplied from a deterministic source (for example `SOURCE_DATE_EPOCH`), the same inputs SHALL produce the same archive bytes on Windows, macOS and Linux.
 
 #### Scenario: Rebuild is byte-identical
-- **WHEN** the same configuration and handlers are packaged twice on the same platform
+- **WHEN** the same configuration and handlers are packaged twice with the same deterministic timestamp source
 - **THEN** both archives have the same digest
 
+#### Scenario: Wall-clock timestamp
+- **WHEN** `createdAt` is taken from the wall clock
+- **THEN** the archive is still valid and verifiable, but byte-identical rebuilds are not guaranteed
+
 #### Scenario: Platform differences do not leak
-- **WHEN** a package is built on Windows and on Linux from identical inputs
+- **WHEN** a package is built on Windows and on Linux from identical inputs and the same deterministic timestamp source
 - **THEN** entry paths use forward slashes and the normalized metadata matches

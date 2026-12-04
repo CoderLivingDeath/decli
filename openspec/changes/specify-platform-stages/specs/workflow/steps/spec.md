@@ -60,3 +60,14 @@ A step that depends on a missing or later step SHALL be rejected before executio
 #### Scenario: Dependency cycle
 - **WHEN** steps depend on each other cyclically
 - **THEN** the workflow is rejected before any step runs
+
+### Requirement: Workflow exit codes
+A successful workflow run SHALL exit with `0`. A workflow that stops because a step failed SHALL exit with `1`. A workflow definition that fails validation before execution SHALL exit with `2`.
+
+#### Scenario: Failed step exits 1
+- **WHEN** a workflow stops on a failed step
+- **THEN** the workflow process exits with code `1`
+
+#### Scenario: Invalid definition exits 2
+- **WHEN** a workflow definition fails validation
+- **THEN** the workflow process exits with code `2` and no step runs

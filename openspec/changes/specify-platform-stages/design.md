@@ -102,7 +102,7 @@ Verification is static and repeatable:
 - **Over-specification blocks design** → requirements stay at observable MVP behaviour; deferred items are excluded by the roadmap.
 - **Stage-01 spec diverges from code** → verification task compares specs with tests and reference examples before archive.
 - **Duplicated or conflicting rules across 24 files** → glossary plus a cross-spec scan; cross-cutting rules stay in `platform/contracts`.
-- **Readers mistake targets for shipping features** → proposal, this design and each purpose sentence state the stage status; roadmap remains authoritative.
+- **Readers mistake targets for shipping features** → the proposal and this design state that stages 02–07 are targets, purpose sentences describe capability scope, and `docs/roadmap.md` remains the status source.
 - **Archive creates 24 main specs at once** → paths follow the roadmap, so ownership and future deltas are predictable.
 
 ## Migration Plan

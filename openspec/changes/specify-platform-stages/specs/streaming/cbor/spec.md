@@ -13,12 +13,12 @@ The CBOR codec SHALL encode each event as one CBOR data item and SHALL concatena
 - **WHEN** three events are encoded into one buffer
 - **THEN** the decoder reads three consecutive items without needing the total length
 
-#### Scenario: Empty stream
+#### Scenario: Empty payload
 - **WHEN** the payload contains no CBOR item
-- **THEN** decoding yields no events without error
+- **THEN** decoding yields no events, and stream validation reports the missing handshake
 
 ### Requirement: Envelope equivalence
-Decoding a CBOR stream SHALL produce the same event types, identifiers, sequence numbers, revisions and payloads as decoding the equivalent JSONL stream.
+Decoding a CBOR stream SHALL produce the same event types, identifiers, sequence numbers, revision references and payloads as decoding the equivalent JSONL stream.
 
 #### Scenario: Same logical stream
 - **WHEN** one stream is encoded as JSONL and CBOR
@@ -29,7 +29,7 @@ Decoding a CBOR stream SHALL produce the same event types, identifiers, sequence
 - **THEN** CBOR decoding preserves their structure and value types
 
 ### Requirement: Validation parity
-Sequence checks, unknown-type rejection, replay protection and revision checks SHALL behave identically for CBOR and JSONL streams.
+Sequence checks, unknown-type rejection, replay protection and revision integrity checks SHALL behave identically for CBOR and JSONL streams.
 
 #### Scenario: Sequence gap in CBOR
 - **WHEN** a CBOR stream skips a sequence number
@@ -37,7 +37,7 @@ Sequence checks, unknown-type rejection, replay protection and revision checks S
 
 #### Scenario: Duplicate event id
 - **WHEN** a CBOR stream repeats an event identifier
-- **THEN** the duplicate is not applied twice
+- **THEN** the duplicate is reported and not applied twice
 
 ### Requirement: Decode errors identify position
 A malformed CBOR item SHALL fail decoding with the byte offset or item index where decoding stopped, and SHALL NOT apply later items.

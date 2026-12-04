@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines linear workflow execution: how steps are ordered, when the next step starts, what a step produces and how failures stop a run.
+Defines linear workflow execution: how steps are ordered, when the next step starts, what a step produces and how failures stop a workflow run.
 
 ## ADDED Requirements
 
@@ -21,22 +21,22 @@ A workflow SHALL declare an ordered list of steps, each with a unique identifier
 Steps SHALL execute in declared order, and a step SHALL start only after the previous step has completed successfully. Independent steps SHALL NOT execute concurrently in the linear MVP.
 
 #### Scenario: Order preserved
-- **WHEN** steps `inspect`, `install` and `verify` are declared in that order
-- **THEN** `install` starts only after `inspect` succeeds
+- **WHEN** steps `inspect`, `prepare` and `verify` are declared in that order
+- **THEN** `prepare` starts only after `inspect` succeeds
 
 #### Scenario: No parallel start
 - **WHEN** two steps have no dependency between them
 - **THEN** the second still waits for the first to complete
 
 ### Requirement: Step result capture
-Each completed step SHALL produce a result containing at least its exit code and output. The result SHALL be available to later steps and to the workflow report.
+Each completed step SHALL produce a result containing at least the executed command's exit code and output. The result SHALL be available to later steps and to the workflow report.
 
 #### Scenario: Result recorded
-- **WHEN** a step exits with code `0` and writes output
+- **WHEN** a step's command exits with code `0` and writes output
 - **THEN** its result records the code and output
 
-#### Scenario: Non-zero code is a failure
-- **WHEN** a step exits with a non-zero code
+#### Scenario: Non-zero command exit code is a failure
+- **WHEN** a step's command exits with a non-zero code
 - **THEN** the step is marked failed
 
 ### Requirement: Failure stops the workflow
@@ -46,8 +46,8 @@ A failed step SHALL stop the workflow. Steps after it SHALL NOT execute, and the
 - **WHEN** the second of three steps fails
 - **THEN** the third step does not run and the report identifies the second step
 
-#### Scenario: Failure is not silently retried
-- **WHEN** a step fails and no retry policy is configured
+#### Scenario: No automatic rerun
+- **WHEN** a step fails
 - **THEN** the workflow does not rerun the step automatically
 
 ### Requirement: Dependency validation

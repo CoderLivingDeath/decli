@@ -7,9 +7,9 @@ Defines how a DeclI application is assembled incrementally from events, when its
 ## ADDED Requirements
 
 ### Requirement: Incremental lifecycle
-After a valid `stream.hello` handshake, the assembler SHALL process events in the order `cli.create`, `command.create`, `script.create`, `script.append`, `script.seal`, `command.bind`, `command.commit`. Each event SHALL apply to an existing entity; an event for an unknown identifier SHALL be rejected.
+After a valid `stream.hello` handshake, the assembler SHALL apply events according to the lifecycle `cli.create` → `command.create` → (`script.create` → zero or more `script.append` → `script.seal`) → `command.bind` → `command.commit`. Each event SHALL apply to an existing entity; an event for an unknown identifier SHALL be rejected.
 
-#### Scenario: Command assembled step by step
+#### Scenario: Command assembled incrementally
 - **WHEN** a stream creates a command, appends a script, seals it, binds it and commits it
 - **THEN** the command is registered after the commit event
 
@@ -55,12 +55,12 @@ Commands that declare dependencies SHALL become available only after those depen
 - **THEN** dependent commands are rejected and never become callable
 
 ### Requirement: Duplicate identifiers
-Creating a command or revision with an identifier that already exists in the same stream SHALL be rejected unless the event explicitly starts a new revision.
+Creating a command with an identifier that already exists in the same stream SHALL be rejected unless the event defines a new revision of that command.
 
 #### Scenario: Duplicate command
-- **WHEN** two `command.create` events use the same id and no revision change
+- **WHEN** two `command.create` events use the same id without defining a new revision
 - **THEN** the second is rejected
 
 #### Scenario: New revision is allowed
-- **WHEN** a committed command is updated through a new revision event
+- **WHEN** a committed command is redefined and committed again
 - **THEN** the new revision is assembled while the previous one remains valid

@@ -7,7 +7,7 @@ Defines how an adaptive workflow obtains its next step from a server-side genera
 ## ADDED Requirements
 
 ### Requirement: Next-step request
-Before the next step of an adaptive workflow runs, the client SHALL send the run context and the previous step result to the configured generator. The generator SHALL respond with a step proposal or an explicit decision to stop.
+Before the next step of an adaptive workflow runs, the client SHALL send the workflow context and the previous step result to the configured generator. The generator SHALL respond with a step proposal or an explicit decision to stop.
 
 #### Scenario: Proposal returned
 - **WHEN** the previous step succeeds and the generator returns a step proposal
@@ -22,7 +22,7 @@ A generated step SHALL pass the same validation as a declared step, including id
 
 #### Scenario: Invalid action
 - **WHEN** a proposal references an unknown command
-- **THEN** the proposal is rejected and the run reports the validation error
+- **THEN** the proposal is rejected and the workflow reports the validation error
 
 #### Scenario: Revision check
 - **WHEN** a proposal targets a revision that fails digest or signature verification

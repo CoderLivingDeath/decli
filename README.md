@@ -104,6 +104,7 @@ decli <config> <command> [args...] [options...]
 - [Дорожная карта платформы](./docs/roadmap.md) — этапы, MVP, критерии завершения.
 - [Целевая архитектура](./docs/platform-architecture.md) — компоненты, раскладка и перенос в workspace.
 - [Архитектурные решения](./docs/adr/README.md) — ADR по форматам, ревизиям, протоколу и UI.
+- [Развёртывание registry](./deploy/README.md) — Docker Compose, smoke, обновление и откат.
 - [Нормативная спецификация](./spec/spec.md) — формат `specVersion: 1`.
 - [JSON Schema](./spec/schema.json) — схема уже раскрытого конфига.
 - [Архитектурные заметки](./docs/architecture.md) — план/устройство runtime.

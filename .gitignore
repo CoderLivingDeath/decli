@@ -19,3 +19,6 @@ examples/project-management/storages/*
 
 # registry runtime data
 apps/registry/data/
+
+# deployment secrets
+deploy/.env

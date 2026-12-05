@@ -1,0 +1,43 @@
+name: registry-deploy
+
+on:
+  push:
+    paths:
+      - "apps/registry/**"
+      - "deploy/**"
+      - ".github/workflows/registry-deploy.yml"
+  pull_request:
+    paths:
+      - "apps/registry/**"
+      - "deploy/**"
+      - ".github/workflows/registry-deploy.yml"
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare environment
+        working-directory: deploy
+        run: cp .env.example .env
+
+      - name: Start stack
+        working-directory: deploy
+        run: docker compose up -d --build
+
+      - name: Smoke test
+        working-directory: deploy
+        run: |
+          chmod +x smoke.sh
+          ./smoke.sh
+
+      - name: Dump logs on failure
+        if: failure()
+        working-directory: deploy
+        run: docker compose logs
+
+      - name: Stop stack
+        if: always()
+        working-directory: deploy
+        run: docker compose down -v

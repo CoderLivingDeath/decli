@@ -1,0 +1,81 @@
+# Развёртывание registry
+
+One-command развёртывание registry backend: PostgreSQL, миграции и HTTP-сервис.
+
+## Требования
+
+- Docker Engine с Compose v2
+- Свободный loopback-порт (по умолчанию `8080`)
+
+## Запуск
+
+```bash
+cd deploy
+cp .env.example .env
+# замените POSTGRES_PASSWORD, DECLI_ADMIN_TOKEN и DECLI_TRUSTED_KEYS
+docker compose up -d
+```
+
+Проверка:
+
+```bash
+curl http://127.0.0.1:8080/healthz
+curl http://127.0.0.1:8080/readyz
+docker compose ps
+```
+
+Smoke-проверка (health, readiness, publish, search):
+
+```bash
+./smoke.sh
+```
+
+## Переменные
+
+| Переменная | Назначение |
+|---|---|
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | PostgreSQL |
+| `DECLI_ADMIN_TOKEN` | Bootstrap-токен с правом `publish` |
+| `DECLI_TRUSTED_KEYS` | JSON `keyId` → base64 Ed25519 public key |
+| `DECLI_REGISTRY_IMAGE`, `DECLI_VERSION` | Pinned image и тег |
+| `REGISTRY_BIND`, `REGISTRY_PORT` | Публикация порта (по умолчанию `127.0.0.1:8080`) |
+| `DECLI_MAX_PACKAGE_BYTES` | Лимит тела пакета |
+
+`deploy/.env` не коммитится. `deploy/smoke-key.json` — **только для разработки**; для реального развёртывания замените ключ и `DECLI_TRUSTED_KEYS`.
+
+## Данные
+
+- `registry-db` — PostgreSQL.
+- `registry-data` — архивы пакетов.
+
+Данные переживают `docker compose down` и обновление образа. Полный сброс:
+
+```bash
+docker compose down -v
+```
+
+## Обновление и откат
+
+```bash
+# обновление
+DECLI_VERSION=v2 docker compose up -d
+
+# откат на совместимую схему
+DECLI_VERSION=v1 docker compose up -d
+```
+
+Миграции выполняются one-shot сервисом `migrate` до старта registry. Если миграция несовместима назад, откат требует backup/restore, а не смены тега.
+
+## Логи и диагностика
+
+```bash
+docker compose logs -f registry
+docker compose logs migrate
+docker compose ps
+```
+
+Если `readyz` возвращает `503`, проверьте `docker compose logs db migrate registry`: причина в поле `reason` (`database`, `migrations`, `storage`).
+
+## Границы
+
+TLS, reverse proxy, Server Web UI и Client Web UI в этот стек не входят. Наружу публикуется только loopback-порт; для внешнего доступа нужен отдельный server-stack change с Caddy.

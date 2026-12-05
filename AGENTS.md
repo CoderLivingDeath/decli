@@ -19,6 +19,9 @@ Platform plans live in `docs/roadmap.md` and `docs/platform-architecture.md`; de
 - Validate spec + both example projects: `make validate`
 - Run a CLI: `bun run cli <config> <command> [args]` or `bun src/bin/decli.ts <config> <command> [args]`
 - Build a bundle: `bun src/bin/decli.ts build --config <config> [--no-minify] [--sourcemap]`
+- Run the registry: `bun apps/registry/src/server.ts` (requires `DATABASE_URL` and `DECLI_ADMIN_TOKEN`)
+- Migrate the registry: `bun apps/registry/src/migrate.ts`
+- Deploy the registry stack: `cd deploy && cp .env.example .env && docker compose up -d`
 
 `bun run validate` with no file arguments only prints usage and exits `2`; the package script does not include default files. `bun run validate:examples` covers only `spec/example.*`, not `examples/`.
 
@@ -36,6 +39,7 @@ Platform plans live in `docs/roadmap.md` and `docs/platform-architecture.md`; de
 - `tests/` — `schema`/`formats` unit tests plus `runtime/` integration tests. Runtime fixtures live in `tests/fixtures/runtime/`; integration tests use in-memory sinks, while CLI tests spawn `process.execPath`.
 - `examples/` — independent mini-projects using `$include`, value validators, and storages. Data/logs live in each example's `storages/` directory (`base: "config"`), not in the launch cwd.
 - `docs/roadmap.md`, `docs/platform-architecture.md`, `docs/adr/` — platform plan, target architecture and decisions. `openspec/` holds changes and the main specs.
+- `apps/registry/` — registry service (`Bun.serve`, `Bun.SQL`, `Bun.Archive`), migrations, smoke script and tests. `deploy/` — Docker Compose stack and operator guide.
 
 ## Non-obvious behavior
 

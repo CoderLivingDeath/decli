@@ -159,7 +159,7 @@ packages/
 
 apps/
 ├── client/       # @decli/client: process entrypoint и platform-команды
-└── registry/     # registry service
+└── registry/     # registry service и server web UI
 
 spec/             # нормативная спека, JSON Schema и эталонные примеры
 docs/             # пользовательская документация и архитектурные заметки

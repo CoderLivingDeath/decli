@@ -1,9 +1,12 @@
 import type { Database } from "./db";
 
+export type PackageVisibility = "public" | "internal";
+
 export interface PackageSummary {
   name: string;
   description: string;
   latestVersion: string | null;
+  visibility: PackageVisibility;
 }
 
 export interface VersionSummary {
@@ -12,12 +15,32 @@ export interface VersionSummary {
   revision: string;
   publishedAt: string;
   signed: boolean;
+  hidden: boolean;
+  visibility: PackageVisibility;
 }
 
 export interface PackageDetails {
   name: string;
   description: string;
+  visibility: PackageVisibility;
   versions: VersionSummary[];
+}
+
+export interface ListPackagesOptions {
+  includeInternal?: boolean;
+}
+
+export interface GetPackageOptions {
+  includeInternal?: boolean;
+  includeHidden?: boolean;
+}
+
+export interface GetVersionOptions {
+  includeInternal?: boolean;
+}
+
+export interface GetArchiveOptions {
+  includeInternal?: boolean;
 }
 
 function asString(value: unknown): string {
@@ -30,6 +53,10 @@ function asIso(value: unknown): string {
   }
   const date = new Date(String(value));
   return Number.isNaN(date.getTime()) ? String(value) : date.toISOString();
+}
+
+function asBoolean(value: unknown): boolean {
+  return value === true || value === "true" || value === "t";
 }
 
 function signedOf(value: unknown): boolean {
@@ -47,39 +74,92 @@ function signedOf(value: unknown): boolean {
   return false;
 }
 
-export async function listPackages(sql: Database, query: string): Promise<PackageSummary[]> {
-  const rows = await sql`
-    SELECT
-      p.name,
-      p.description,
-      (
-        SELECT v.version
-        FROM versions v
-        WHERE v.package_name = p.name
-        ORDER BY v.published_at DESC
-        LIMIT 1
-      ) AS latest_version
-    FROM packages p
-    WHERE (${query} = '' OR p.name ILIKE '%' || ${query} || '%')
-    ORDER BY p.name
-  `;
-
-  return rows.map((row: unknown) => {
-    const record = row as Record<string, unknown>;
-    return {
-      name: asString(record.name),
-      description: asString(record.description),
-      latestVersion:
-        record.latest_version === null || record.latest_version === undefined
-          ? null
-          : asString(record.latest_version),
-    };
-  });
+function visibilityOf(value: unknown): PackageVisibility {
+  return value === "internal" ? "internal" : "public";
 }
 
-export async function getPackage(sql: Database, name: string): Promise<PackageDetails | null> {
+export function isPrerelease(version: string): boolean {
+  return version.includes("-");
+}
+
+export function compareVersions(left: string, right: string): number {
+  const leftParts = left.split("+")[0]!.split(".");
+  const rightParts = right.split("+")[0]!.split(".");
+  for (let index = 0; index < 3; index += 1) {
+    const leftValue = Number(leftParts[index] ?? "0");
+    const rightValue = Number(rightParts[index] ?? "0");
+    if (leftValue !== rightValue) {
+      return leftValue - rightValue;
+    }
+  }
+  return 0;
+}
+
+export function highestStableVersion(versions: readonly { version: string }[]): string | undefined {
+  return versions
+    .filter((entry) => !isPrerelease(entry.version))
+    .sort((left, right) => compareVersions(left.version, right.version))
+    .at(-1)?.version;
+}
+
+export async function listPackages(
+  sql: Database,
+  query: string,
+  options: ListPackagesOptions = {},
+): Promise<PackageSummary[]> {
+  const includeInternal = options.includeInternal ?? false;
+  const rows = await sql`
+    SELECT p.name, p.description, p.visibility, v.version
+    FROM packages p
+    LEFT JOIN versions v
+      ON v.package_name = p.name AND v.hidden = false
+    WHERE (${query} = '' OR p.name ILIKE '%' || ${query} || '%')
+      AND (${includeInternal} OR p.visibility = 'public')
+    ORDER BY p.name, v.published_at DESC
+  `;
+
+  const packages = new Map<
+    string,
+    { description: string; visibility: PackageVisibility; versions: { version: string }[] }
+  >();
+
+  for (const row of rows as unknown[]) {
+    const record = row as Record<string, unknown>;
+    const name = asString(record.name);
+    const entry = packages.get(name) ?? {
+      description: asString(record.description),
+      visibility: visibilityOf(record.visibility),
+      versions: [],
+    };
+    if (record.version !== null && record.version !== undefined) {
+      entry.versions.push({ version: asString(record.version) });
+    }
+    packages.set(name, entry);
+  }
+
+  return [...packages.entries()]
+    .map(([name, entry]) => ({
+      name,
+      description: entry.description,
+      latestVersion: highestStableVersion(entry.versions) ?? null,
+      visibility: entry.visibility,
+    }))
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
+export async function getPackage(
+  sql: Database,
+  name: string,
+  options: GetPackageOptions = {},
+): Promise<PackageDetails | null> {
+  const includeInternal = options.includeInternal ?? false;
+  const includeHidden = options.includeHidden ?? false;
+
   const packageRows = await sql`
-    SELECT name, description FROM packages WHERE name = ${name} LIMIT 1
+    SELECT name, description, visibility
+    FROM packages
+    WHERE name = ${name} AND (${includeInternal} OR visibility = 'public')
+    LIMIT 1
   `;
   const packageRow = packageRows[0] as Record<string, unknown> | undefined;
   if (packageRow === undefined) {
@@ -87,15 +167,16 @@ export async function getPackage(sql: Database, name: string): Promise<PackageDe
   }
 
   const versionRows = await sql`
-    SELECT version, digest, revision, published_at, signatures
+    SELECT version, digest, revision, published_at, signatures, hidden
     FROM versions
-    WHERE package_name = ${name}
+    WHERE package_name = ${name} AND (${includeHidden} OR hidden = false)
     ORDER BY published_at DESC
   `;
 
   return {
     name: asString(packageRow.name),
     description: asString(packageRow.description),
+    visibility: visibilityOf(packageRow.visibility),
     versions: versionRows.map((row: unknown) => {
       const record = row as Record<string, unknown>;
       return {
@@ -104,6 +185,8 @@ export async function getPackage(sql: Database, name: string): Promise<PackageDe
         revision: asString(record.revision),
         publishedAt: asIso(record.published_at),
         signed: signedOf(record.signatures),
+        hidden: asBoolean(record.hidden),
+        visibility: visibilityOf(packageRow.visibility),
       };
     }),
   };
@@ -113,11 +196,16 @@ export async function getVersion(
   sql: Database,
   name: string,
   version: string,
+  options: GetVersionOptions = {},
 ): Promise<VersionSummary | null> {
+  const includeInternal = options.includeInternal ?? false;
   const rows = await sql`
-    SELECT version, digest, revision, published_at, signatures
-    FROM versions
-    WHERE package_name = ${name} AND version = ${version}
+    SELECT v.version, v.digest, v.revision, v.published_at, v.signatures, v.hidden, p.visibility
+    FROM versions v
+    JOIN packages p ON p.name = v.package_name
+    WHERE v.package_name = ${name}
+      AND v.version = ${version}
+      AND (${includeInternal} OR p.visibility = 'public')
     LIMIT 1
   `;
   const row = rows[0] as Record<string, unknown> | undefined;
@@ -130,6 +218,8 @@ export async function getVersion(
     revision: asString(row.revision),
     publishedAt: asIso(row.published_at),
     signed: signedOf(row.signatures),
+    hidden: asBoolean(row.hidden),
+    visibility: visibilityOf(row.visibility),
   };
 }
 
@@ -137,11 +227,16 @@ export async function getArchivePath(
   sql: Database,
   name: string,
   version: string,
+  options: GetArchiveOptions = {},
 ): Promise<{ path: string; digest: string } | null> {
+  const includeInternal = options.includeInternal ?? false;
   const rows = await sql`
-    SELECT archive_path, digest
-    FROM versions
-    WHERE package_name = ${name} AND version = ${version}
+    SELECT v.archive_path, v.digest
+    FROM versions v
+    JOIN packages p ON p.name = v.package_name
+    WHERE v.package_name = ${name}
+      AND v.version = ${version}
+      AND (${includeInternal} OR p.visibility = 'public')
     LIMIT 1
   `;
   const row = rows[0] as Record<string, unknown> | undefined;
@@ -149,4 +244,65 @@ export async function getArchivePath(
     return null;
   }
   return { path: asString(row.archive_path), digest: asString(row.digest) };
+}
+
+export async function setPackageVisibility(
+  sql: Database,
+  name: string,
+  visibility: PackageVisibility,
+  actorTokenId: string,
+): Promise<boolean> {
+  return await sql.begin(async (tx) => {
+    const rows = await tx`
+      UPDATE packages
+      SET visibility = ${visibility}, updated_at = now()
+      WHERE name = ${name}
+      RETURNING name
+    `;
+    if (rows.length === 0) {
+      return false;
+    }
+    await tx`
+      INSERT INTO audit_log (actor_token_id, action, package_name, version)
+      VALUES (${actorTokenId}, ${`visibility:${visibility}`}, ${name}, NULL)
+    `;
+    return true;
+  });
+}
+
+export async function setVersionHidden(
+  sql: Database,
+  name: string,
+  version: string,
+  hidden: boolean,
+  actorTokenId: string,
+): Promise<boolean> {
+  return await sql.begin(async (tx) => {
+    const rows = await tx`
+      UPDATE versions
+      SET hidden = ${hidden}
+      WHERE package_name = ${name} AND version = ${version}
+      RETURNING version
+    `;
+    if (rows.length === 0) {
+      return false;
+    }
+    await tx`
+      INSERT INTO audit_log (actor_token_id, action, package_name, version)
+      VALUES (${actorTokenId}, ${hidden ? "hide" : "unhide"}, ${name}, ${version})
+    `;
+    return true;
+  });
+}
+
+export async function recordDeletionAttempt(
+  sql: Database,
+  name: string,
+  version: string,
+  actorTokenId: string,
+): Promise<void> {
+  await sql`
+    INSERT INTO audit_log (actor_token_id, action, package_name, version)
+    VALUES (${actorTokenId}, 'delete', ${name}, ${version})
+  `;
 }

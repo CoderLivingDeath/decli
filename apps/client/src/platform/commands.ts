@@ -78,7 +78,8 @@ async function searchCommand(argv: readonly string[], options: Required<Platform
   const args = parseArgs(argv, { booleans: ["json"] });
   const registry = registryFor(options.env, stringFlag(args, "registry"));
   const query = args.positionals[0] ?? "";
-  const packages = await search(registry, query);
+  const token = await storedToken(decliHome(options.env), registry);
+  const packages = await search(registry, query, token);
 
   if (boolFlag(args, "json")) {
     options.stdout.write(`${JSON.stringify({ packages }, null, 2)}\n`);
@@ -160,11 +161,12 @@ async function installCommand(argv: readonly string[], options: Required<Platfor
   }
 
   const registry = registryFor(options.env, stringFlag(args, "registry"));
+  const token = await storedToken(decliHome(options.env), registry);
   const at = reference.lastIndexOf("@");
   const name = at > 0 ? reference.slice(0, at) : reference;
   const version = at > 0 ? reference.slice(at + 1) : "latest";
-  const metadata = await getVersion(registry, name, version);
-  const downloaded = await download(registry, name, metadata.version);
+  const metadata = await getVersion(registry, name, version, token);
+  const downloaded = await download(registry, name, metadata.version, token);
   if (downloaded.digest !== metadata.digest) {
     throw new PlatformError(
       `download digest ${downloaded.digest} does not match registry metadata ${metadata.digest}`,

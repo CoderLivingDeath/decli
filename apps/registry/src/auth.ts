@@ -29,8 +29,9 @@ export async function bootstrapAdminToken(sql: Database, rawToken: string): Prom
   const hash = hashToken(rawToken);
   await sql`
     INSERT INTO tokens (name, token_hash, permissions)
-    VALUES ('bootstrap-admin', ${hash}, CAST(${JSON.stringify(["publish"])} AS jsonb))
-    ON CONFLICT (token_hash) DO UPDATE SET revoked_at = NULL
+    VALUES ('bootstrap-admin', ${hash}, CAST(${JSON.stringify(["publish", "admin"])} AS jsonb))
+    ON CONFLICT (token_hash) DO UPDATE
+    SET revoked_at = NULL, permissions = EXCLUDED.permissions
   `;
 }
 

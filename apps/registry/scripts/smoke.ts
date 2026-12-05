@@ -32,6 +32,14 @@ async function checkHealth(): Promise<void> {
   if (!ready.ok) {
     fail("readyz", `status ${ready.status} ${await ready.text()}`);
   }
+  const ui = await request("ui", `${baseUrl}/ui`);
+  if (!ui.ok) {
+    fail("ui", `status ${ui.status}`);
+  }
+  const page = await ui.text();
+  if (!page.includes("Catalogue")) {
+    fail("ui", "catalogue page is missing");
+  }
 }
 
 async function buildPackage(): Promise<{ bytes: Uint8Array; name: string }> {

@@ -24,7 +24,7 @@ curl http://127.0.0.1:8080/readyz
 docker compose ps
 ```
 
-Smoke-проверка (health, readiness, publish, search):
+Smoke-проверка (health, readiness, UI, publish, search):
 
 ```bash
 ./smoke.sh
@@ -35,7 +35,7 @@ Smoke-проверка (health, readiness, publish, search):
 | Переменная | Назначение |
 |---|---|
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | PostgreSQL |
-| `DECLI_ADMIN_TOKEN` | Bootstrap-токен с правом `publish` |
+| `DECLI_ADMIN_TOKEN` | Bootstrap-токен с правами `publish` и `admin` |
 | `DECLI_TRUSTED_KEYS` | JSON `keyId` → base64 Ed25519 public key |
 | `DECLI_REGISTRY_IMAGE`, `DECLI_VERSION` | Pinned image и тег |
 | `REGISTRY_BIND`, `REGISTRY_PORT` | Публикация порта (по умолчанию `127.0.0.1:8080`) |
@@ -78,4 +78,4 @@ docker compose ps
 
 ## Границы
 
-TLS, reverse proxy, Server Web UI и Client Web UI в этот стек не входят. Наружу публикуется только loopback-порт; для внешнего доступа нужен отдельный server-stack change с Caddy.
+Server Web UI доступен по адресу `http://127.0.0.1:${REGISTRY_PORT:-8080}/ui`. TLS, reverse proxy и Client Web UI в этот стек не входят. Наружу публикуется только loopback-порт; для внешнего доступа нужен отдельный server-stack change с Caddy.

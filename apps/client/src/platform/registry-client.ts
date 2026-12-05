@@ -87,13 +87,19 @@ async function requestJson<T>(
   return (await response.json()) as T;
 }
 
+function authorization(token: string | undefined): Record<string, string> {
+  return token === undefined ? {} : { authorization: `Bearer ${token}` };
+}
+
 export async function search(
   registry: string,
   query: string,
+  token?: string,
 ): Promise<RegistryPackageSummary[]> {
   const body = await requestJson<{ packages?: RegistryPackageSummary[] }>(
     registry,
     `/v1/packages?q=${encodeURIComponent(query)}`,
+    { headers: authorization(token) },
   );
   return body.packages ?? [];
 }
@@ -101,10 +107,12 @@ export async function search(
 export async function getPackage(
   registry: string,
   name: string,
+  token?: string,
 ): Promise<RegistryPackageDetails> {
   return requestJson<RegistryPackageDetails>(
     registry,
     `/v1/packages/${encodeURIComponent(name)}`,
+    { headers: authorization(token) },
   );
 }
 
@@ -112,9 +120,10 @@ export async function getVersion(
   registry: string,
   name: string,
   version: string,
+  token?: string,
 ): Promise<RegistryVersionSummary> {
   if (version === "latest") {
-    const details = await getPackage(registry, name);
+    const details = await getPackage(registry, name, token);
     const latest = highestVersion(details.versions);
     if (latest === undefined) {
       throw new PlatformError(`package ${name} has no stable versions`);
@@ -124,6 +133,7 @@ export async function getVersion(
   return requestJson<RegistryVersionSummary>(
     registry,
     `/v1/packages/${encodeURIComponent(name)}/${encodeURIComponent(version)}`,
+    { headers: authorization(token) },
   );
 }
 
@@ -131,11 +141,15 @@ export async function download(
   registry: string,
   name: string,
   version: string,
+  token?: string,
 ): Promise<{ bytes: Uint8Array; digest: string }> {
   const url = `${registry}/v1/packages/${encodeURIComponent(name)}/${encodeURIComponent(version)}/download`;
   let response: Response;
   try {
-    response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+    response = await fetch(url, {
+      headers: authorization(token),
+      signal: AbortSignal.timeout(30_000),
+    });
   } catch (error) {
     throw new PlatformError(
       `cannot download ${name}@${version}: ${error instanceof Error ? error.message : String(error)}`,

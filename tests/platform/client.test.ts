@@ -66,6 +66,8 @@ interface StoredPackage {
 
 function createRegistry(trustedKeys: Record<string, Uint8Array>, token: string) {
   const packages = new Map<string, StoredPackage>();
+  const authorized = (request: Request): boolean =>
+    request.headers.get("authorization") === `Bearer ${token}`;
   const server = Bun.serve({
     port: 0,
     async fetch(request) {
@@ -73,7 +75,7 @@ function createRegistry(trustedKeys: Record<string, Uint8Array>, token: string) 
       const segments = url.pathname.split("/").filter(Boolean);
 
       if (request.method === "POST" && segments.length === 2 && segments[0] === "v1" && segments[1] === "packages") {
-        if (request.headers.get("authorization") !== `Bearer ${token}`) {
+        if (!authorized(request)) {
           return Response.json({ error: { code: "unauthorized", message: "bad token" } }, { status: 401 });
         }
         const bytes = new Uint8Array(await request.arrayBuffer());
@@ -95,6 +97,9 @@ function createRegistry(trustedKeys: Record<string, Uint8Array>, token: string) 
       }
 
       if (request.method === "GET" && segments.length === 2 && segments[0] === "v1" && segments[1] === "packages") {
+        if (!authorized(request)) {
+          return Response.json({ error: { code: "unauthorized", message: "bad token" } }, { status: 401 });
+        }
         const query = url.searchParams.get("q") ?? "";
         const names = new Map<string, { name: string; description: string; latestVersion: string }>();
         for (const entry of packages.values()) {
@@ -114,6 +119,9 @@ function createRegistry(trustedKeys: Record<string, Uint8Array>, token: string) 
       }
 
       if (request.method === "GET" && segments.length === 3 && segments[0] === "v1" && segments[1] === "packages") {
+        if (!authorized(request)) {
+          return Response.json({ error: { code: "unauthorized", message: "bad token" } }, { status: 401 });
+        }
         const name = decodeURIComponent(segments[2]!);
         const versions = [...packages.values()]
           .filter((entry) => entry.manifest.name === name)
@@ -131,6 +139,9 @@ function createRegistry(trustedKeys: Record<string, Uint8Array>, token: string) 
       }
 
       if (request.method === "GET" && segments.length === 4 && segments[0] === "v1" && segments[1] === "packages") {
+        if (!authorized(request)) {
+          return Response.json({ error: { code: "unauthorized", message: "bad token" } }, { status: 401 });
+        }
         const name = decodeURIComponent(segments[2]!);
         const version = decodeURIComponent(segments[3]!);
         const entry = packages.get(`${name}@${version}`);
@@ -153,6 +164,9 @@ function createRegistry(trustedKeys: Record<string, Uint8Array>, token: string) 
         segments[1] === "packages" &&
         segments[4] === "download"
       ) {
+        if (!authorized(request)) {
+          return Response.json({ error: { code: "unauthorized", message: "bad token" } }, { status: 401 });
+        }
         const name = decodeURIComponent(segments[2]!);
         const version = decodeURIComponent(segments[3]!);
         const entry = packages.get(`${name}@${version}`);

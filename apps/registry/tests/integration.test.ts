@@ -2,10 +2,19 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:tes
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { createRegistryHandler } from "../src/app";
 import { createDb, migrationsCurrent, type Database } from "../src/db";
 import { runMigrations } from "../src/migrations";
 import { bootstrapAdminToken, authenticate, hashToken, hasPermission } from "../src/auth";
-import { getPackage, getVersion, listPackages, getArchivePath } from "../src/catalog";
+import {
+  getArchivePath,
+  getPackage,
+  getVersion,
+  listPackages,
+  recordDeletionAttempt,
+  setPackageVisibility,
+  setVersionHidden,
+} from "../src/catalog";
 import { publishPackage } from "../src/publish";
 import type { RegistryConfig } from "../src/config";
 import { createSignedPackage } from "./fixtures";
@@ -37,8 +46,17 @@ describeDb("registry with PostgreSQL", () => {
     return { ...config, trustedKeys: { [fixture.keyId]: fixture.publicKey } };
   }
 
+  function configWith(
+    ...fixtures: Awaited<ReturnType<typeof createSignedPackage>>[]
+  ): RegistryConfig {
+    return {
+      ...config,
+      trustedKeys: Object.fromEntries(fixtures.map((fixture) => [fixture.keyId, fixture.publicKey])),
+    };
+  }
+
   beforeEach(async () => {
-    await sql`TRUNCATE versions, packages, tokens RESTART IDENTITY CASCADE`;
+    await sql`TRUNCATE audit_log, versions, packages, tokens RESTART IDENTITY CASCADE`;
     await bootstrapAdminToken(sql, "admin-token");
   });
 
@@ -138,5 +156,223 @@ describeDb("registry with PostgreSQL", () => {
 
   test("reports migrations as current", async () => {
     expect(await migrationsCurrent(sql)).toBe(true);
+  });
+
+  test("latest skips prerelease and hidden versions", async () => {
+    const stable = await createSignedPackage({
+      keyId: "stable-key",
+      name: "infra",
+      version: "1.1.0",
+    });
+    const newer = await createSignedPackage({
+      keyId: "newer-key",
+      name: "infra",
+      version: "1.2.0",
+    });
+    const prerelease = await createSignedPackage({
+      keyId: "prerelease-key",
+      name: "infra",
+      version: "2.0.0-beta.1",
+    });
+    const trusted = configWith(stable, newer, prerelease);
+    await publishPackage(sql, trusted, stable.bytes);
+    await publishPackage(sql, trusted, newer.bytes);
+    await publishPackage(sql, trusted, prerelease.bytes);
+
+    expect((await listPackages(sql, "infra"))[0]?.latestVersion).toBe("1.2.0");
+
+    expect(await setVersionHidden(sql, "infra", "1.2.0", true, "1")).toBe(true);
+    expect((await listPackages(sql, "infra"))[0]?.latestVersion).toBe("1.1.0");
+    expect((await getPackage(sql, "infra"))?.versions.map((entry) => entry.version)).toEqual([
+      "2.0.0-beta.1",
+      "1.1.0",
+    ]);
+
+    expect((await getVersion(sql, "infra", "1.2.0"))?.hidden).toBe(true);
+    expect(await getArchivePath(sql, "infra", "1.2.0")).not.toBeNull();
+  });
+
+  test("internal packages are hidden from anonymous discovery", async () => {
+    const fixture = await createSignedPackage({ name: "secret", version: "1.0.0" });
+    await publishPackage(sql, configFor(fixture), fixture.bytes);
+
+    expect(await setPackageVisibility(sql, "secret", "internal", "1")).toBe(true);
+    expect(await listPackages(sql, "")).toHaveLength(0);
+    expect(await listPackages(sql, "", { includeInternal: true })).toHaveLength(1);
+    expect(await getPackage(sql, "secret")).toBeNull();
+    expect((await getPackage(sql, "secret", { includeInternal: true }))?.visibility).toBe(
+      "internal",
+    );
+
+    expect(await setPackageVisibility(sql, "secret", "public", "1")).toBe(true);
+    expect(await listPackages(sql, "")).toHaveLength(1);
+
+    const audit = await sql`
+      SELECT action, package_name, version
+      FROM audit_log
+      ORDER BY id
+    `;
+    expect(audit).toHaveLength(2);
+    expect(audit[0]).toMatchObject({ action: "visibility:internal", package_name: "secret" });
+    expect(audit[1]).toMatchObject({ action: "visibility:public", package_name: "secret" });
+  });
+
+  test("records hiding and deletion attempts in the audit log", async () => {
+    const fixture = await createSignedPackage({ name: "infra", version: "1.0.0" });
+    await publishPackage(sql, configFor(fixture), fixture.bytes);
+
+    expect(await setVersionHidden(sql, "infra", "1.0.0", true, "1")).toBe(true);
+    expect(await setVersionHidden(sql, "infra", "1.0.0", false, "1")).toBe(true);
+    await recordDeletionAttempt(sql, "infra", "1.0.0", "1");
+
+    const audit = await sql`
+      SELECT action, package_name, version
+      FROM audit_log
+      ORDER BY id
+    `;
+    expect(audit.map((row: unknown) => (row as { action: string }).action)).toEqual([
+      "hide",
+      "unhide",
+      "delete",
+    ]);
+
+    expect(await getPackage(sql, "infra")).not.toBeNull();
+  });
+
+  test("serves catalogue, login, publish and admin routes", async () => {
+    const first = await createSignedPackage({
+      keyId: "web-first",
+      name: "web",
+      version: "1.0.0",
+    });
+    const trusted = configFor(first);
+    const handler = createRegistryHandler({ sql, config: trusted });
+
+    const published = await handler(
+      new Request("http://registry/v1/packages", {
+        method: "POST",
+        headers: { authorization: "Bearer admin-token" },
+        body: first.bytes,
+      }),
+    );
+    expect(published.status).toBe(201);
+
+    const catalogue = await handler(new Request("http://registry/ui"));
+    const catalogueHtml = await catalogue.text();
+    expect(catalogueHtml).toContain("web");
+    expect(catalogueHtml).toContain("1.0.0");
+
+    const login = await handler(
+      new Request("http://registry/ui/login", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ token: "admin-token", next: "/ui/publish" }),
+      }),
+    );
+    expect(login.status).toBe(303);
+    const cookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
+    expect(cookie).toContain("decli_registry_token=");
+
+    const anonymousPublish = await handler(
+      new Request("http://registry/ui/publish", { method: "POST", body: new FormData() }),
+    );
+    expect(anonymousPublish.status).toBe(401);
+
+    await sql`
+      INSERT INTO tokens (name, token_hash, permissions)
+      VALUES ('reader', ${hashToken("reader-token")}, CAST('[]' AS jsonb))
+    `;
+    const readerLogin = await handler(
+      new Request("http://registry/ui/login", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ token: "reader-token" }),
+      }),
+    );
+    const readerCookie = readerLogin.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const forbidden = await handler(
+      new Request("http://registry/ui/packages/web/visibility", {
+        method: "POST",
+        headers: { cookie: readerCookie, "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ visibility: "internal" }),
+      }),
+    );
+    expect(forbidden.status).toBe(403);
+    expect((await getPackage(sql, "web"))?.visibility).toBe("public");
+
+    const second = await createSignedPackage({
+      keyId: "web-second",
+      name: "web",
+      version: "1.1.0",
+    });
+    const uiHandler = createRegistryHandler({
+      sql,
+      config: {
+        ...trusted,
+        trustedKeys: {
+          ...trusted.trustedKeys,
+          [second.keyId]: second.publicKey,
+        },
+      },
+    });
+    const upload = new FormData();
+    upload.append("archive", new File([second.bytes], "web.tar.gz", { type: "application/gzip" }));
+    const uiPublish = await uiHandler(
+      new Request("http://registry/ui/publish", {
+        method: "POST",
+        headers: { cookie },
+        body: upload,
+      }),
+    );
+    expect(uiPublish.status).toBe(303);
+    expect(uiPublish.headers.get("location")).toContain("/ui/packages/web");
+
+    const visibility = await uiHandler(
+      new Request("http://registry/ui/packages/web/visibility", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ visibility: "internal" }),
+      }),
+    );
+    expect(visibility.status).toBe(303);
+
+    const anonymousApi = await uiHandler(new Request("http://registry/v1/packages"));
+    const anonymousBody = (await anonymousApi.json()) as { packages: unknown[] };
+    expect(anonymousBody.packages).toHaveLength(0);
+    expect((await uiHandler(new Request("http://registry/v1/packages/web"))).status).toBe(404);
+
+    const authenticatedApi = await uiHandler(
+      new Request("http://registry/v1/packages", {
+        headers: { authorization: "Bearer admin-token" },
+      }),
+    );
+    const authenticatedBody = (await authenticatedApi.json()) as { packages: unknown[] };
+    expect(authenticatedBody.packages).toHaveLength(1);
+
+    const hide = await uiHandler(
+      new Request("http://registry/ui/packages/web/1.1.0/hide", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ hidden: "true" }),
+      }),
+    );
+    expect(hide.status).toBe(303);
+
+    const details = await getPackage(sql, "web", { includeInternal: true });
+    expect(details?.versions.map((entry) => entry.version)).toEqual(["1.0.0"]);
+    expect(await getVersion(sql, "web", "1.1.0", { includeInternal: true })).not.toBeNull();
+
+    const deletion = await uiHandler(
+      new Request("http://registry/ui/packages/web/1.1.0/delete", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams(),
+      }),
+    );
+    expect(deletion.status).toBe(409);
+    expect(await deletion.text()).toContain("cannot be deleted");
+
+    const audit = await sql`SELECT action FROM audit_log WHERE action = 'delete'`;
+    expect(audit).toHaveLength(1);
   });
 });

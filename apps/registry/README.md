@@ -8,6 +8,20 @@ HTTP registry backend for DeclI packages: catalogue, publish, token authenticati
 - PostgreSQL 16+
 - A trusted Ed25519 public key for package verification
 
+## Web interface
+
+The server exposes a server-rendered interface at `/ui`:
+
+- anonymous catalogue and package pages;
+- search by package name;
+- token login and logout;
+- archive upload for publishers with the `publish` permission;
+- package visibility and version hiding for tokens with the `admin` permission.
+
+The bootstrap `DECLI_ADMIN_TOKEN` receives both `publish` and `admin`. Anonymous users can inspect public packages. Internal packages require any valid token for metadata and downloads. Hiding a version removes it from `latest` resolution but keeps exact `name@version` installs working.
+
+Administrative actions write to `audit_log`; released versions cannot be deleted.
+
 ## Environment
 
 | Variable | Required | Default | Purpose |
@@ -37,7 +51,7 @@ curl -X POST http://127.0.0.1:8080/v1/packages \
   --data-binary @package.tar.gz
 ```
 
-`GET /v1/packages/{name}` returns all versions; `GET /v1/packages/{name}/{version}` returns one version.
+`GET /v1/packages/{name}` returns visible versions; `GET /v1/packages/{name}/{version}` returns one version, including a hidden one. Internal packages and their archives require a valid bearer token. `GET /ui` serves the web interface.
 
 ## Package verification
 

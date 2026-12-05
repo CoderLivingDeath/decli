@@ -24,7 +24,7 @@
 | # | Этап | Статус | Основной результат |
 |---|---|---|---|
 | 01 | Core Runtime | реализован, спеки в `specify-platform-stages` | Декларативный runtime, хранилища, сборка |
-| 02 | Registry & Client | частично: registry + client | Установка, запуск и публикация пакетов |
+| 02 | Registry & Client | реализован (MVP) | Установка, запуск и публикация пакетов |
 | 03 | Web Interfaces | план | Клиентский и серверный веб-интерфейсы |
 | 04 | Streaming Runtime | план | Потоковое создание и ревизии команд |
 | 05 | Workflow Engine | план | Поэтапное исполнение с сохранением состояния |
@@ -96,17 +96,17 @@ flowchart LR
 
 **Критерии завершения:**
 
-- [ ] `decli install <archive|name@version>` устанавливает пакет и печатает его digest.
-- [ ] `decli pack` собирает подписанный пакет, а `decli publish` публикует его в registry.
-- [ ] `decli run <name> <command>` работает без сети, если логика команды не требует сети.
-- [ ] Подмена файла в архиве обнаруживается до исполнения; обработчик не вызывается.
-- [ ] `decli publish`, `decli search`, `decli login` проходят интеграционный сценарий на локальном стенде.
-- [ ] Подпись проверяется при установке; неподписанный пакет отклоняется политикой по умолчанию.
-- [ ] Токен, выданный администратором, проходит через провайдер аутентификации; отозванный токен отклоняется.
-- [ ] Конкурентная публикация одной версии: ровно одна успешна, остальные получают ошибку дубликата.
-- [ ] `docker compose up -d` из `deploy/` поднимает registry, миграции и PostgreSQL; `deploy/smoke.sh` проходит.
-- [ ] `docker compose down`/`up` сохраняет данные, `down -v` очищает; откат на совместимый тег сохраняет данные.
-- [ ] `decli <config> <command>` и существующие тесты не меняют поведение.
+- [x] `decli install <archive|name@version>` устанавливает пакет и печатает его digest.
+- [x] `decli pack` собирает подписанный пакет, а `decli publish` публикует его в registry.
+- [x] `decli run <name> <command>` работает без сети, если логика команды не требует сети.
+- [x] Подмена файла в архиве обнаруживается до исполнения; обработчик не вызывается.
+- [x] `decli publish`, `decli search`, `decli login` проходят интеграционный сценарий на локальном стенде.
+- [x] Подпись проверяется при установке; неподписанный пакет отклоняется политикой по умолчанию.
+- [x] Токен, выданный администратором, проходит через провайдер аутентификации; отозванный токен отклоняется.
+- [x] Конкурентная публикация одной версии: ровно одна успешна, остальные получают ошибку дубликата.
+- [x] `docker compose up -d` из `deploy/` поднимает registry, миграции и PostgreSQL; `deploy/smoke.sh` проходит.
+- [x] `docker compose down`/`up` сохраняет данные, `down -v` очищает; откат на совместимый тег сохраняет данные.
+- [x] `decli <config> <command>` и существующие тесты не меняют поведение.
 
 ### Этап 03. Web Interfaces
 
@@ -230,8 +230,6 @@ flowchart LR
 | Этап | Изменение | Способности |
 |---|---|---|
 | 01 | `specify-platform-stages` | `cli/config`, `cli/execution`, `cli/storages`, `cli/bundling` |
-| 02 | `add-package-manifest` | `distribution/package-format` |
-| 02 | `add-local-package-client` | `distribution/install`, `distribution/cache` |
 | 02 | `add-registry-service` | `registry/catalog`, `registry/publishing`, `registry/auth` |
 | 02 | `add-registry-docker-deployment` | `deployment/registry-stack` |
 | 02 | `add-registry-client` | `distribution/client`, `distribution/package-format`, `distribution/install`, `registry/catalog` |
@@ -241,6 +239,8 @@ flowchart LR
 | 05 | `add-workflow-engine` | `workflow/steps`, `workflow/state` |
 | 06 | `add-adaptive-generation` | `generation/next-step`, `generation/ai-adapter` |
 | 07 | `add-extended-codecs` | `streaming/cbor`, `streaming/yaml`, `streaming/events`, `distribution/xml-sfc`, `cli/config` |
+
+`distribution/package-format` и `distribution/install` закрыты в составе `add-registry-service` и `add-registry-client`; отдельные изменения `add-package-manifest` и `add-local-package-client` не требуются.
 
 Правила:
 

@@ -30,7 +30,7 @@
 
 - [x] 6.1 Add unit tests for pack, store, credentials and version selection; verify they run without a network or database.
 - [x] 6.2 Add an HTTP round-trip test with an in-process registry: pack → publish → search → install → run; verify exit codes and output.
-- [ ] 6.3 Run the full flow against the Compose registry on `myContabo-1`; verify publish, install and run succeed.
+- [x] 6.3 Run the full flow against the Compose registry on `myContabo-1`; verify publish, install and run succeed.
 - [x] 6.4 Run `bun test tests`, `bun x tsc --noEmit` and `openspec validate add-registry-client --strict`; verify all pass.
 
 ## 7. Documentation

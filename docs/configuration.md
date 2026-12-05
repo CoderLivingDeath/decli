@@ -276,9 +276,9 @@ TS-конфиги импортируются Bun напрямую. Обрабо�
 ## Проверка конфига
 
 ```bash
-bun src/validate.ts cli.json
-bun src/validate.ts --storages cli.json
-bun src/validate.ts --json cli.json
+bun packages/core/src/validate.ts cli.json
+bun packages/core/src/validate.ts --storages cli.json
+bun packages/core/src/validate.ts --json cli.json
 ```
 
 `--storages` проверяет существующие файлы хранилищ и ничего не создаёт.

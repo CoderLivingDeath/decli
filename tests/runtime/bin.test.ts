@@ -13,7 +13,7 @@ interface CliResult {
 
 function runBin(...args: string[]): CliResult {
   const result = Bun.spawnSync({
-    cmd: [process.execPath, join(root, "src", "bin", "decli.ts"), ...args],
+    cmd: [process.execPath, join(root, "apps", "client", "src", "bin", "decli.ts"), ...args],
     cwd: root,
     stdout: "pipe",
     stderr: "pipe",

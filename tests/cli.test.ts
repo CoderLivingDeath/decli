@@ -14,7 +14,7 @@ interface RunResult {
 
 function runValidator(...args: string[]): RunResult {
   const result = Bun.spawnSync({
-    cmd: [process.execPath, join(root, "src/validate.ts"), ...args],
+    cmd: [process.execPath, join(root, "packages/core/src/validate.ts"), ...args],
     cwd: root,
     stdout: "pipe",
     stderr: "pipe",

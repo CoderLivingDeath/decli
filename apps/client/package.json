@@ -1,0 +1,13 @@
+{
+  "name": "@decli/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "decli": "./src/bin/decli.ts"
+  },
+  "dependencies": {
+    "@decli/core": "workspace:*",
+    "@decli/schema": "workspace:*"
+  }
+}

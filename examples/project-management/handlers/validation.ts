@@ -1,5 +1,5 @@
-import type { JsonValue } from "../../../src";
-import type { Context } from "../../../src/runtime/types";
+import type { JsonValue } from "decli";
+import type { Context } from "decli";
 
 export function requiredText(value: JsonValue, ctx: Context): string | undefined {
   if (typeof value !== "string" || value.trim() === "") {

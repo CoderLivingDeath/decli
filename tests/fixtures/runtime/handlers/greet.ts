@@ -1,4 +1,4 @@
-import type { RunContext } from "../../../../src/runtime/types";
+import type { RunContext } from "decli";
 
 export function validate(ctx: RunContext): string | undefined {
   const name = ctx.namedArgs.name;

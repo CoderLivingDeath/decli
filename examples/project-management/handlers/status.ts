@@ -1,4 +1,4 @@
-import type { RunContext } from "../../../src/runtime/types";
+import type { RunContext } from "decli";
 import {
   loadProjects,
   logInfo,

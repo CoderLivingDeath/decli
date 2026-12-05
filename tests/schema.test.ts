@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { validateConfig } from "../src";
+import { validateConfig } from "@decli/core";
 
 type Command = Record<string, unknown>;
 

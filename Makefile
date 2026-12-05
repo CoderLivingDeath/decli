@@ -34,10 +34,10 @@ examples:
 	$(BUN) run cli examples/project-management/cli.json --help
 
 cli:
-	$(BUN) src/bin/decli.ts $(CONFIG) $(ARGS)
+	$(BUN) apps/client/src/bin/decli.ts $(CONFIG) $(ARGS)
 
 build:
-	$(BUN) src/bin/decli.ts build --config $(CONFIG)
+	$(BUN) apps/client/src/bin/decli.ts build --config $(CONFIG)
 
 clean:
 	rm -f examples/tasks/tasks.json examples/tasks/tasks-export.json examples/project-management/projects.json

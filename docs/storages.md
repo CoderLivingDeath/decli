@@ -235,8 +235,8 @@ interface StorageHandle {
 ## Проверка без запуска
 
 ```bash
-bun src/validate.ts --storages cli.json
-bun src/validate.ts --storages --json cli.json
+bun packages/core/src/validate.ts --storages cli.json
+bun packages/core/src/validate.ts --storages --json cli.json
 ```
 
 Проверяются существующие ресурсы. Отсутствующие хранилища с `create != never` пропускаются, потому что будут созданы при запуске.

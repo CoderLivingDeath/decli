@@ -1,4 +1,4 @@
-import type { Context } from "../../../src/runtime/types";
+import type { Context } from "decli";
 
 export function report(
   ctx: Context & { error: Error; exitCode: number },

@@ -2,9 +2,9 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { packCommand } from "../../src/platform/pack";
-import { UsageError } from "../../src/platform/errors";
-import { verifyArchive } from "../../src/platform/package-format";
+import { packCommand } from "../../apps/client/src/platform/pack";
+import { UsageError } from "../../apps/client/src/platform/errors";
+import { verifyArchive } from "../../apps/client/src/platform/package-format";
 
 const directories: string[] = [];
 

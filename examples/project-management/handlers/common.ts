@@ -1,5 +1,5 @@
-import type { ConfigStorageHandle, JsonValue } from "../../../src";
-import type { RunContext } from "../../../src/runtime/types";
+import type { ConfigStorageHandle, JsonValue } from "decli";
+import type { RunContext } from "decli";
 
 export const STATUSES = ["planned", "active", "done", "archived"] as const;
 export type ProjectStatus = (typeof STATUSES)[number];

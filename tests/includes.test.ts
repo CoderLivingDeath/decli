@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadConfig, validateConfig, runCli } from "../src";
+import { loadConfig, validateConfig, runCli } from "@decli/core";
 
 const fixtures = fileURLToPath(new URL("./fixtures/includes", import.meta.url));
 

@@ -2,10 +2,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { packCommand } from "../../src/platform/pack";
-import { runPlatformCommand } from "../../src/platform/commands";
-import { verifyArchive, type PackageManifest } from "../../src/platform/package-format";
-import { blobPath, closeStore, listInstalls, openStore } from "../../src/platform/store";
+import { packCommand } from "../../apps/client/src/platform/pack";
+import { runPlatformCommand } from "../../apps/client/src/platform/commands";
+import { verifyArchive, type PackageManifest } from "../../apps/client/src/platform/package-format";
+import { blobPath, closeStore, listInstalls, openStore } from "../../apps/client/src/platform/store";
 
 const directories: string[] = [];
 

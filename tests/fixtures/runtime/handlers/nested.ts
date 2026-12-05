@@ -1,4 +1,4 @@
-import type { RunContext } from "../../../../src/runtime/types";
+import type { RunContext } from "decli";
 
 export function migrate(ctx: RunContext): number {
   if (ctx.command !== "db migrate") {

@@ -40,37 +40,46 @@ make clean-logs  # удалить логи примеров
 ## Структура
 
 ```
-src/
-├── config/
-│   ├── schema.ts       # Zod-схема, константы, типы
-│   ├── formats.ts      # JSON/TOML/YAML/TS + $include
-│   └── issues.ts       # нормализация ошибок схемы
-├── runtime/
-│   ├── run.ts          # runProgram / runCli, resolvePath, lifecycle
-│   ├── parse.ts        # argv → raw
-│   ├── bind.ts         # coercion + required/choices/env/default
-│   ├── validators.ts   # value/command validators
-│   ├── hooks.ts        # жизненный цикл
-│   ├── handlers.ts     # резолв ./file.ts#export
-│   ├── context.ts      # Context / RunContext
-│   ├── logger.ts       # ctx.log, log-хуки, sinks
-│   ├── help.ts         # help/usage
-│   └── errors.ts       # UsageError/SpecError/RuntimeFailure
-├── storage/
-│   ├── registry.ts     # реестр, preflight/create/cleanup
-│   ├── paths.ts        # app/cwd/config/temp
-│   ├── storages.ts     # config/env/log/temp/custom
-│   ├── content.ts      # чтение/запись/сериализация
-│   └── env.ts          # .env-парсер
-├── build/
-│   ├── cli.ts          # decli build
-│   ├── build.ts        # buildBundle / Bun.build
-│   ├── config.ts       # bundle defaults + ограничения
-│   ├── collect.ts      # сбор handler-ссылок и include
-│   └── entry.ts        # virtual entry
-├── bin/decli.ts        # process entrypoint
-├── validate.ts         # CLI-валидатор
-└── index.ts            # публичный API
+packages/
+├── schema/             # @decli/schema
+│   └── src/
+│       ├── schema.ts   # Zod-схема, константы, типы
+│       ├── formats.ts  # JSON/TOML/YAML/TS + $include
+│       ├── issues.ts   # нормализация ошибок схемы
+│       └── index.ts    # публичный API схемы
+└── core/               # @decli/core
+    └── src/
+        ├── runtime/
+        │   ├── run.ts          # runProgram / runCli, resolvePath, lifecycle
+        │   ├── parse.ts        # argv → raw
+        │   ├── bind.ts         # coercion + required/choices/env/default
+        │   ├── validators.ts   # value/command validators
+        │   ├── hooks.ts        # жизненный цикл
+        │   ├── handlers.ts     # резолв ./file.ts#export
+        │   ├── context.ts      # Context / RunContext
+        │   ├── logger.ts       # ctx.log, log-хуки, sinks
+        │   ├── help.ts         # help/usage
+        │   └── errors.ts       # UsageError/SpecError/RuntimeFailure
+        ├── storage/
+        │   ├── registry.ts     # реестр, preflight/create/cleanup
+        │   ├── paths.ts        # app/cwd/config/temp
+        │   ├── storages.ts     # config/env/log/temp/custom
+        │   ├── content.ts      # чтение/запись/сериализация
+        │   └── env.ts          # .env-парсер
+        ├── build/
+        │   ├── cli.ts          # decli build
+        │   ├── build.ts        # buildBundle / Bun.build
+        │   ├── config.ts       # bundle defaults + ограничения
+        │   ├── collect.ts      # сбор handler-ссылок и include
+        │   └── entry.ts        # virtual entry
+        ├── validate.ts         # CLI-валидатор
+        └── index.ts            # публичный API
+apps/
+├── client/             # @decli/client
+│   └── src/
+│       ├── bin/decli.ts  # process entrypoint
+│       └── platform/     # pack, publish, install, run
+└── registry/           # @decli/registry
 ```
 
 ## Тесты
@@ -79,10 +88,10 @@ src/
 - `tests/formats.test.ts` — загрузчики, `$include`, примеры.
 - `tests/includes.test.ts` — слияние, массивы, циклы, ошибки путей.
 - `tests/runtime/run.test.ts` — help/version, argv, валидаторы, хуки, вложенные команды, логи.
-- `tests/runtime/bin.test.ts` — запуск через `src/bin/decli.ts`.
+- `tests/runtime/bin.test.ts` — запуск через `apps/client/src/bin/decli.ts`.
 - `tests/storage.test.ts` — типы хранилищ, lifecycle, cleanup, пути, валидация.
 - `tests/build.test.ts` — сборка, запуск бандла, TS inline-хендлеры, assets, include, ошибки.
-- `tests/cli.test.ts` — `validate.ts`, `--json`, `--storages`.
+- `tests/cli.test.ts` — `packages/core/src/validate.ts`, `--json`, `--storages`.
 
 Тесты не ходят в сеть и не требуют внешних сервисов. Временные каталоги создаются через `mkdtemp` и удаляются в `afterEach`.
 
@@ -94,7 +103,7 @@ src/
 - `$include` раскрывается до схемы; `spec/schema.json` описывает уже раскрытый конфиг.
 - Storage-ошибки до handler → `SpecError` (`2`), внутри handler → runtime (`1`).
 - `log`-хранилища append-only; не удаляйте их без явной политики cleanup.
-- Меняя формат конфига, синхронизируйте `src/config/schema.ts`, `spec/schema.json`, `spec/spec.md`, `spec/config-types.ts` и `spec/example.*`.
+- Меняя формат конфига, синхронизируйте `packages/schema/src/schema.ts`, `spec/schema.json`, `spec/spec.md`, `spec/config-types.ts` и `spec/example.*`.
 - Комментарии и документация в проекте — на русском.
 
 ## Нормативная спека и реализация

@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { JsonValue } from "../../../src";
-import type { RunContext } from "../../../src/runtime/types";
+import type { JsonValue } from "decli";
+import type { RunContext } from "decli";
 import { loadTasks, logInfo } from "./common";
 
 export async function run(ctx: RunContext): Promise<void> {

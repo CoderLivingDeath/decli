@@ -41,7 +41,7 @@ function run(command: string[], cwd: string): Result {
 
 function build(configPath: string, cwd: string, ...args: string[]): Result {
   return run(
-    [process.execPath, join(root, "src/bin/decli.ts"), "build", "--config", configPath, ...args],
+    [process.execPath, join(root, "apps/client/src/bin/decli.ts"), "build", "--config", configPath, ...args],
     cwd,
   );
 }
@@ -316,7 +316,7 @@ export function run(): void {
   test("requires --config", async () => {
     const dir = await makeDir();
     const result = run(
-      [process.execPath, join(root, "src/bin/decli.ts"), "build"],
+      [process.execPath, join(root, "apps/client/src/bin/decli.ts"), "build"],
       dir,
     );
 
@@ -327,7 +327,7 @@ export function run(): void {
   test("prints --help for build mode", async () => {
     const dir = await makeDir();
     const result = run(
-      [process.execPath, join(root, "src/bin/decli.ts"), "build", "--help"],
+      [process.execPath, join(root, "apps/client/src/bin/decli.ts"), "build", "--help"],
       dir,
     );
 

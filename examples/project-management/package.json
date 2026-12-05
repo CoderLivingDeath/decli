@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "pm": "bun ../../src/bin/decli.ts ./cli.json"
+    "pm": "bun ../../apps/client/src/bin/decli.ts ./cli.json"
   }
 }

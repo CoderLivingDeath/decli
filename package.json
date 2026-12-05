@@ -3,8 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "main": "./packages/core/src/index.ts",
+  "exports": {
+    ".": "./packages/core/src/index.ts"
+  },
   "bin": {
-    "decli": "src/bin/decli.ts"
+    "decli": "apps/client/src/bin/decli.ts"
   },
   "description": "JSON/TOML/YAML/TS config format for declarative CLIs",
   "repository": {
@@ -19,11 +27,11 @@
     "bun": ">=1.4.0"
   },
   "scripts": {
-    "cli": "bun src/bin/decli.ts",
-    "build": "bun src/bin/decli.ts build --config spec/example.json",
+    "cli": "bun apps/client/src/bin/decli.ts",
+    "build": "bun apps/client/src/bin/decli.ts build --config spec/example.json",
     "check": "bun x tsc --noEmit && bun test tests",
-    "validate": "bun src/validate.ts",
-    "validate:examples": "bun src/validate.ts spec/example.json spec/example.toml spec/example.yaml spec/example.config.ts",
+    "validate": "bun packages/core/src/validate.ts",
+    "validate:examples": "bun packages/core/src/validate.ts spec/example.json spec/example.toml spec/example.yaml spec/example.config.ts",
     "test": "bun test tests",
     "test:registry": "bun test apps/registry/tests",
     "registry:start": "bun apps/registry/src/server.ts",
@@ -31,9 +39,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "smol-toml": "^1.3.4",
-    "yaml": "^2.8.1",
-    "zod": "^4.0.0"
+    "@decli/core": "workspace:*",
+    "@decli/schema": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "latest",

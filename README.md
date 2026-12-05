@@ -30,7 +30,7 @@ bun run cli spec/example.json --help
 bun run cli spec/example.json greet World
 bun run cli spec/example.json greet World --times 2 --shout
 
-bun src/bin/decli.ts build --config spec/example.json
+bun apps/client/src/bin/decli.ts build --config spec/example.json
 node spec/dist/example-cli.bundle.js greet World
 ```
 
@@ -69,7 +69,7 @@ export function run(ctx: RunContext): void {
 Запуск:
 
 ```bash
-bun src/bin/decli.ts ./cli.json greet World
+bun apps/client/src/bin/decli.ts ./cli.json greet World
 ```
 
 ### Standalone executable
@@ -77,7 +77,7 @@ bun src/bin/decli.ts ./cli.json greet World
 Собрать Windows `.exe`:
 
 ```bash
-bun build src/bin/decli.ts --compile --outfile decli.exe
+bun build apps/client/src/bin/decli.ts --compile --outfile decli.exe
 ```
 
 Такой executable запускает конфиги и команды без установленного Bun. `decli build` внутри
@@ -122,7 +122,7 @@ bun run cli examples/tasks/cli.json export
 bun run cli examples/project-management/cli.json add "Website" web -o alice
 bun run cli examples/project-management/cli.json list
 
-bun src/bin/decli.ts build --config examples/bundle/cli.json
+bun apps/client/src/bin/decli.ts build --config examples/bundle/cli.json
 node examples/bundle/dist/hello-bundle.js greet World --shout
 ```
 
@@ -153,14 +153,13 @@ make clean-logs
 ## Структура
 
 ```
-src/
-├── config/       # загрузка форматов, $include, Zod-схема
-├── runtime/      # argv, bind, hooks, validators, help, logger, run
-├── storage/      # registry, path resolver, config/env/log/temp/custom
-├── build/        # decli build, reference collection, Bun.build
-├── bin/decli.ts  # process entrypoint
-├── validate.ts   # CLI-валидатор конфигов и хранилищ
-└── index.ts      # публичный API
+packages/
+├── schema/       # @decli/schema: загрузка форматов, $include, Zod-схема
+└── core/         # @decli/core: runtime, storage, build, публичный API
+
+apps/
+├── client/       # @decli/client: process entrypoint и platform-команды
+└── registry/     # registry service
 
 spec/             # нормативная спека, JSON Schema и эталонные примеры
 docs/             # пользовательская документация и архитектурные заметки

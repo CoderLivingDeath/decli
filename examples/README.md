@@ -28,7 +28,7 @@ bun run cli examples/tasks/cli.json add "Write docs" docs -p 1
 bun run cli examples/tasks/cli.json export
 bun run cli examples/project-management/cli.json add "Website" web -o alice
 
-bun src/bin/decli.ts build --config examples/bundle/cli.json
+bun apps/client/src/bin/decli.ts build --config examples/bundle/cli.json
 node examples/bundle/dist/hello-bundle.js greet World
 ```
 

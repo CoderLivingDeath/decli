@@ -8,13 +8,13 @@
 Из этой папки:
 
 ```bash
-bun ../../src/bin/decli.ts build --config ./cli.json
+bun ../../apps/client/src/bin/decli.ts build --config ./cli.json
 ```
 
 Из корня репозитория:
 
 ```bash
-bun src/bin/decli.ts build --config examples/bundle/cli.json
+bun apps/client/src/bin/decli.ts build --config examples/bundle/cli.json
 ```
 
 Ожидаемый результат:

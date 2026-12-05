@@ -1,4 +1,4 @@
-import type { Context, LogLevel } from "../../../../src/runtime/types";
+import type { Context, LogLevel } from "decli";
 
 export function report(): { message: string; exitCode: number } {
   return { message: "custom failure", exitCode: 7 };

@@ -1,5 +1,5 @@
-import type { JsonValue } from "../../../../src/config/schema";
-import type { Context } from "../../../../src/runtime/types";
+import type { JsonValue } from "decli";
+import type { Context } from "decli";
 
 export function checkName(value: JsonValue, ctx: Context): string | undefined {
   return value === ctx.variables.forbiddenName

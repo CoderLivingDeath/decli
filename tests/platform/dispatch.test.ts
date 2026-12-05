@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { isPlatformInvocation } from "../../src/platform/dispatch";
+import { isPlatformInvocation } from "../../apps/client/src/platform/dispatch";
 
 describe("platform dispatch", () => {
   test("dispatches a verb when no file exists", async () => {

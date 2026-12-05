@@ -1,4 +1,4 @@
-import type { RunContext } from "../../../src/runtime/types";
+import type { RunContext } from "decli";
 import { loadTasks, logInfo, nextId, saveTasks } from "./common";
 
 export async function validate(ctx: RunContext): Promise<string | undefined> {

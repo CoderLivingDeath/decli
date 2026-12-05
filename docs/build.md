@@ -101,11 +101,11 @@ Storages **не вшиваются** в бандл. В бандл попадае
 Сам `decli` тоже можно собрать как standalone-файл:
 
 ```bash
-bun build src/bin/decli.ts --compile --outfile decli.exe
+bun build apps/client/src/bin/decli.ts --compile --outfile decli.exe
 ```
 
 Он запускает конфиги без Bun, но команда `decli build` внутри такого `.exe` недоступна:
-для неё нужен исходный checkout `src/index.ts`.
+для неё нужен исходный checkout `packages/core/src/index.ts`.
 
 ## Ограничения размера
 
@@ -116,7 +116,7 @@ bun build src/bin/decli.ts --compile --outfile decli.exe
 ```bash
 bun run build
 make build
-bun src/bin/decli.ts build --config spec/example.json
+bun apps/client/src/bin/decli.ts build --config spec/example.json
 node spec/dist/example-cli.bundle.js --help
 bun test tests/build.test.ts
 ```

@@ -1,4 +1,4 @@
-import type { RunContext } from "../../../src/runtime/types";
+import type { RunContext } from "decli";
 import { loadProjects, requireProject } from "./common";
 
 export async function run(ctx: RunContext): Promise<void> {

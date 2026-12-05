@@ -51,7 +51,7 @@ A `log` storage SHALL append records rather than truncate the file, SHALL suppor
 - **THEN** `debug` and `info` messages are not written to it
 
 ### Requirement: Storage validation
-`bun src/validate.ts --storages <config...>` SHALL validate declared storages read-only and SHALL NOT create missing files; any storage issue makes the command exit `1`. Runtime preflight failures for required storages — missing files, format checks, required env keys and custom validators — SHALL be specification errors (`2`); storage I/O failures through `ctx.storages` handles inside a handler SHALL surface as runtime failures (`1`).
+`bun packages/core/src/validate.ts --storages <config...>` SHALL validate declared storages read-only and SHALL NOT create missing files; any storage issue makes the command exit `1`. Runtime preflight failures for required storages — missing files, format checks, required env keys and custom validators — SHALL be specification errors (`2`); storage I/O failures through `ctx.storages` handles inside a handler SHALL surface as runtime failures (`1`).
 
 #### Scenario: Read-only validation
 - **WHEN** read-only validation runs against a missing storage that is required and not created by the runtime

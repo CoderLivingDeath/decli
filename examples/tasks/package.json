@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "tasks": "bun ../../src/bin/decli.ts ./cli.json"
+    "tasks": "bun ../../apps/client/src/bin/decli.ts ./cli.json"
   }
 }

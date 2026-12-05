@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadConfig, validateConfig } from "../src";
+import { loadConfig, validateConfig } from "@decli/core";
 
 const specDir = fileURLToPath(new URL("../spec", import.meta.url));
 const fixturesDir = fileURLToPath(new URL("./fixtures", import.meta.url));

@@ -6,7 +6,7 @@
 
 **Входит в рантайм:**
 
-- загрузка конфига в любом синтаксисе (уже есть: `src/formats.ts`, `src/schema.ts`);
+- загрузка конфига в любом синтаксисе (уже есть: `packages/schema/src/formats.ts`, `packages/schema/src/schema.ts`);
 - разбор argv, приведение типов, проверки `required`/`choices`;
 - вызов `validate`-обработчиков и `handler`;
 - контекст, логирование, хуки, help/version, коды выхода.
@@ -92,44 +92,49 @@ decli ./cli.ts   greet World
 ## 3. Карта модулей
 
 ```
-src/
-├── config/                 # текущий слой конфигурации
-│   ├── schema.ts           # Zod-схема (переносится из src/)
+packages/
+├── schema/                 # @decli/schema
+│   ├── schema.ts           # Zod-схема
 │   ├── formats.ts          # json/toml/yaml/ts + $include
 │   └── issues.ts
-├── runtime/
-│   ├── run.ts              # оркестрация: runCli()
-│   ├── invocation.ts       # глобальные флаги + поиск команды
-│   ├── parse.ts            # токенизация argv (без знания типов)
-│   ├── bind.ts             # coercion + required/choices → BoundCommand
-│   ├── validators.ts       # вызов validate-скриптов
-│   ├── handlers.ts         # резолв ./x.ts#export, кэш модулей
-│   ├── context.ts          # Context / RunContext
-│   ├── hooks.ts            # реестр и запуск хуков
-│   ├── logger.ts           # уровни, sink, перехват log-хуком
-│   ├── help.ts             # рендер справки и usage
-│   ├── errors.ts           # UsageError / RuntimeFailure / коды
-│   └── types.ts            # внутренние типы рантайма
-├── storage/
-│   ├── types.ts            # Storage / StorageHandle
-│   ├── paths.ts            # app/cwd/config/temp + проверка границ
-│   ├── registry.ts         # реестр, lifecycle, preflight/validate/cleanup
-│   ├── storages.ts         # config/env/log/temp/custom
-│   ├── content.ts          # чтение/запись и сериализация форматов
-│   ├── env.ts              # .env-парсер/сериализатор
-│   └── errors.ts           # StorageError
-├── bin/
-│   └── decli.ts         # #!/usr/bin/env bun, argv → runCli()
-├── build/
-│   ├── cli.ts              # decli build
-│   ├── build.ts            # buildBundle + Bun.build
-│   ├── config.ts           # bundle defaults/ограничения
-│   ├── collect.ts          # handler-ссылки и include
-│   └── entry.ts            # virtual entry
-└── index.ts                # публичный API
+└── core/                   # @decli/core
+    ├── runtime/
+    │   ├── run.ts              # оркестрация: runCli()
+    │   ├── invocation.ts       # глобальные флаги + поиск команды
+    │   ├── parse.ts            # токенизация argv (без знания типов)
+    │   ├── bind.ts             # coercion + required/choices → BoundCommand
+    │   ├── validators.ts       # вызов validate-скриптов
+    │   ├── handlers.ts         # резолв ./x.ts#export, кэш модулей
+    │   ├── context.ts          # Context / RunContext
+    │   ├── hooks.ts            # реестр и запуск хуков
+    │   ├── logger.ts           # уровни, sink, перехват log-хуком
+    │   ├── help.ts             # рендер справки и usage
+    │   ├── errors.ts           # UsageError / RuntimeFailure / коды
+    │   └── types.ts            # внутренние типы рантайма
+    ├── storage/
+    │   ├── types.ts            # Storage / StorageHandle
+    │   ├── paths.ts            # app/cwd/config/temp + проверка границ
+    │   ├── registry.ts         # реестр, lifecycle, preflight/validate/cleanup
+    │   ├── storages.ts         # config/env/log/temp/custom
+    │   ├── content.ts          # чтение/запись и сериализация форматов
+    │   ├── env.ts              # .env-парсер/сериализатор
+    │   └── errors.ts           # StorageError
+    ├── build/
+    │   ├── cli.ts              # decli build
+    │   ├── build.ts            # buildBundle + Bun.build
+    │   ├── config.ts           # bundle defaults/ограничения
+    │   ├── collect.ts          # handler-ссылки и include
+    │   └── entry.ts            # virtual entry
+    └── index.ts                # публичный API
+
+apps/
+├── client/
+│   ├── bin/decli.ts        # #!/usr/bin/env bun, argv → runCli()
+│   └── platform/           # pack, publish, install, run
+└── registry/               # registry service
 ```
 
-`src/index.ts` переэкспортирует `runCli`, `validateConfig`, `loadConfig`, типы.
+`packages/core/src/index.ts` переэкспортирует `runCli`, `validateConfig`, `loadConfig`, типы; корневой пакет `decli` реэкспортирует его для self-import.
 
 ---
 
@@ -320,7 +325,7 @@ interface RunContext extends Context {
 
 ## 13. Бандлинг (ESM MVP)
 
-Реализовано в `src/build/`:
+Реализовано в `packages/core/src/build/`:
 
 1. собрать все `handler`/`validate`-ссылки из конфига + `include`;
 2. сгенерировать virtual entry, который импортирует только эти модули;
@@ -336,7 +341,7 @@ interface RunContext extends Context {
 ## 14. Тестовая стратегия
 
 - **Юнит:** `parse.ts`, `bind.ts`, `help.ts`, `commands` — чистые функции, без spawn.
-- **Интеграция:** фикстура `tests/fixtures/runtime/` с реальными обработчиками (`greet.ts`, `math.ts`) и конфигами во всех синтаксисах; запуск через `runCli()` и через spawn `bin/decli.ts`.
+- **Интеграция:** фикстура `tests/fixtures/runtime/` с реальными обработчиками (`greet.ts`, `math.ts`) и конфигами во всех синтаксисах; запуск через `runCli()` и через spawn `apps/client/src/bin/decli.ts`.
 - **Контрактные:** каждый пункт `spec.md` §13 → тест.
 - **Без сети и без реальных внешних бинарей.**
 
@@ -348,11 +353,11 @@ interface RunContext extends Context {
 
 | Этап | Объём | Критерий готовности |
 |---|---|---|
-| **M1. Каркас** | `runCli`, `invocation`, `help`, `--version` | `bun src/bin/decli.ts spec/example.json --help` печатает справку, код `0`; ошибки конфига → `2` |
+| **M1. Каркас** | `runCli`, `invocation`, `help`, `--version` | `bun apps/client/src/bin/decli.ts spec/example.json --help` печатает справку, код `0`; ошибки конфига → `2` |
 | **M2. Парсинг** | `parse`, `bind` | 20+ юнит-тестов на argv и типы; `required`/`choices`/`env`/`default` работают |
 | **M3. Исполнение** | `handlers`, `context`, `logger` | фикстура `greet` исполняется, `ctx` соответствует `spec.md` §10, коды `0/1` |
 | **M4. Валидация и хуки** | `validators`, `hooks`, `onError` | порядок проверок из §8, `help`-хук переопределяет справку |
-| **M5. Бандлинг** | `src/build/*` | `decli build` даёт один ESM-файл, он запускается без `spec/`; CJS/deno/neutral отложены |
+| **M5. Бандлинг** | `packages/core/src/build/*` | `decli build` даёт один ESM-файл, он запускается без `spec/`; CJS/deno/neutral отложены |
 
 ---
 

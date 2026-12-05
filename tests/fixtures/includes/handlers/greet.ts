@@ -1,4 +1,4 @@
-import type { RunContext } from "../../../../src/runtime/types";
+import type { RunContext } from "decli";
 
 export function run(ctx: RunContext): number {
   const words = Array.isArray(ctx.namedArgs.words)

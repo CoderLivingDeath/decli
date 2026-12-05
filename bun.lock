@@ -5,17 +5,57 @@
     "": {
       "name": "decli",
       "dependencies": {
-        "smol-toml": "^1.3.4",
-        "yaml": "^2.8.1",
-        "zod": "^4.0.0",
+        "@decli/core": "workspace:*",
+        "@decli/schema": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "latest",
         "typescript": "^5.8.0",
       },
     },
+    "apps/client": {
+      "name": "@decli/client",
+      "version": "0.1.0",
+      "bin": {
+        "decli": "./src/bin/decli.ts",
+      },
+      "dependencies": {
+        "@decli/core": "workspace:*",
+        "@decli/schema": "workspace:*",
+      },
+    },
+    "apps/registry": {
+      "name": "@decli/registry",
+      "version": "0.1.0",
+    },
+    "packages/core": {
+      "name": "@decli/core",
+      "version": "0.1.0",
+      "dependencies": {
+        "@decli/schema": "workspace:*",
+        "smol-toml": "^1.3.4",
+        "yaml": "^2.8.1",
+      },
+    },
+    "packages/schema": {
+      "name": "@decli/schema",
+      "version": "0.1.0",
+      "dependencies": {
+        "smol-toml": "^1.3.4",
+        "yaml": "^2.8.1",
+        "zod": "^4.0.0",
+      },
+    },
   },
   "packages": {
+    "@decli/client": ["@decli/client@workspace:apps/client"],
+
+    "@decli/core": ["@decli/core@workspace:packages/core"],
+
+    "@decli/registry": ["@decli/registry@workspace:apps/registry"],
+
+    "@decli/schema": ["@decli/schema@workspace:packages/schema"],
+
     "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
     "@types/node": ["@types/node@26.6.11", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ=="],

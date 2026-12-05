@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { runCli } from "../../src";
+import { runCli } from "@decli/core";
 
 const fixtures = fileURLToPath(new URL("../fixtures/runtime", import.meta.url));
 

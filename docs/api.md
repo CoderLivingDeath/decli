@@ -1,6 +1,6 @@
 # Публичный API
 
-Пакет экспортирует runtime, загрузчик конфигов, схему валидации и типы из `src/index.ts`.
+Пакет экспортирует runtime, загрузчик конфигов, схему валидации и типы из `packages/core/src/index.ts`.
 
 ```ts
 import {
@@ -133,7 +133,7 @@ if (result.ok) {
 }
 ```
 
-`validateConfig` не раскрывает `$include` и не проверяет существование handler-файлов. Для полной проверки используйте `loadConfig` + `validateConfig` или CLI `bun src/validate.ts`.
+`validateConfig` не раскрывает `$include` и не проверяет существование handler-файлов. Для полной проверки используйте `loadConfig` + `validateConfig` или CLI `bun packages/core/src/validate.ts`.
 
 ## Типы
 

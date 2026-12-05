@@ -47,7 +47,7 @@ flowchart LR
 
 ### Этап 01. Core Runtime
 
-**Статус:** реализован в `src/`; нормативные спеки зафиксированы в изменении `specify-platform-stages` (до архивации).
+**Статус:** реализован в workspace (`packages/schema`, `packages/core`, `apps/client`); нормативные спеки зафиксированы в изменении `specify-platform-stages`.
 
 **MVP:**
 

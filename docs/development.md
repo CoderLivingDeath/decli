@@ -11,6 +11,8 @@ bun install
 
 ## Команды
 
+Полный справочник — [commands.md](./commands.md).
+
 ```bash
 bun run cli <config> <command> [args...]
 bun run check
@@ -18,8 +20,11 @@ bun x tsc --noEmit
 bun test tests
 bun test tests/runtime/run.test.ts
 bun test tests/runtime/run.test.ts -t "renders top-level help"
+bun test apps/registry/tests
 bun run validate:examples
 bun run validate --storages examples/tasks/cli.json
+bun apps/registry/src/migrate.ts
+bun apps/registry/src/server.ts
 ```
 
 `make`-таргеты:
@@ -36,6 +41,8 @@ make clean-logs  # удалить логи примеров
 ```
 
 `bun run validate` без файлов печатает usage и завершается с кодом `2`; передавайте файлы явно или используйте `bun run validate:examples`.
+
+`bun test apps/registry/tests` без `DATABASE_URL` пропускает PostgreSQL-интеграцию; unit/web-тесты проходят без БД. Для registry нужны `DATABASE_URL` и `DECLI_ADMIN_TOKEN`.
 
 ## Структура
 
@@ -80,6 +87,12 @@ apps/
 │       ├── bin/decli.ts  # process entrypoint
 │       └── platform/     # pack, publish, install, run
 └── registry/           # @decli/registry
+    ├── src/
+    │   ├── app.ts        # HTTP router: /healthz, /readyz, /v1, /ui
+    │   ├── web.ts        # server-rendered web UI
+    │   └── ...           # catalog, publish, auth, db, migrations
+    ├── migrations/       # SQL-миграции 001+, включая visibility/audit
+    └── tests/            # unit, web и PostgreSQL integration
 ```
 
 ## Тесты
@@ -92,8 +105,12 @@ apps/
 - `tests/storage.test.ts` — типы хранилищ, lifecycle, cleanup, пути, валидация.
 - `tests/build.test.ts` — сборка, запуск бандла, TS inline-хендлеры, assets, include, ошибки.
 - `tests/cli.test.ts` — `packages/core/src/validate.ts`, `--json`, `--storages`.
+- `tests/platform/` — pack, publish/search/install/run, локальное SQLite-хранилище и registry-клиент.
+- `apps/registry/tests/unit.test.ts` — подписи, digest, манифест и токены без БД.
+- `apps/registry/tests/web.test.ts` — HTML-рендеринг, экранирование, состояния версий.
+- `apps/registry/tests/integration.test.ts` — PostgreSQL, публикация, visibility, hidden-версии, audit и HTTP/UI-маршруты.
 
-Тесты не ходят в сеть и не требуют внешних сервисов. Временные каталоги создаются через `mkdtemp` и удаляются в `afterEach`.
+Основные тесты не ходят в сеть и не требуют внешних сервисов. Временные каталоги создаются через `mkdtemp` и удаляются в `afterEach`. Интеграционные тесты registry требуют `DATABASE_URL` и без него пропускаются; unit/web-тесты БД не требуют.
 
 ## Полезные правила
 
@@ -113,6 +130,9 @@ apps/
 Известные ограничения текущей версии:
 
 - `decli build` реализован как ESM single-file MVP: без CJS, `deno`/`neutral`, `embedSpec: false`, external sourcemap и loader `file`.
+- Server Web UI реализован server-rendered в `apps/registry`; отдельных `apps/server-web`, `packages/ui-kit` и `packages/ui-forms` пока нет.
+- Client Web UI и команда `decli ui` ещё не реализованы.
+- Streaming runtime, workflow engine и adaptive generation относятся к будущим этапам.
 - Sandbox для обработчиков отсутствует.
 - Ротация логов отсутствует.
 

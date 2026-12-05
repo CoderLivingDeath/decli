@@ -10,6 +10,7 @@ import {
   loadConfig,
   validateConfig,
   buildBundle,
+  buildCli,
 } from "decli";
 ```
 
@@ -100,6 +101,10 @@ const code = await buildBundle({
 ```
 
 Возвращает `0` при успехе и `2` при ошибке сборки. Подробности — в [build.md](./build.md).
+
+## `buildCli(argv, options?)`
+
+Обёртка над `buildBundle` для команды `decli build`. Принимает argv после `build`, обрабатывает `--config`, `--minify`, `--no-minify`, `--sourcemap` и `--help`, возвращает код выхода. Используется `apps/client`; для встраивания обычно достаточно `buildBundle`.
 
 ## `loadConfig(file)`
 

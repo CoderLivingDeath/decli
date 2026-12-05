@@ -27,7 +27,7 @@ Administrative actions write to `audit_log`; released versions cannot be deleted
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
 | `DATABASE_URL` | yes | — | PostgreSQL connection string |
-| `DECLI_ADMIN_TOKEN` | for the server | — | Bootstrap publish token |
+| `DECLI_ADMIN_TOKEN` | for the server | — | Bootstrap token with `publish` and `admin` permissions |
 | `DECLI_DATA_DIR` | no | `./data` | Archive blob storage |
 | `DECLI_TRUSTED_KEYS` | for publishing | `{}` | JSON object `keyId` → base64 raw 32-byte Ed25519 public key |
 | `PORT` | no | `8080` | HTTP port |
@@ -69,15 +69,17 @@ The signed payload is the manifest digest: SHA-256 over canonical JSON with `sig
 
 ## Tests
 
-Unit tests do not need a database:
+Unit and web-rendering tests do not need a database:
 
 ```bash
-bun test apps/registry/tests/unit.test.ts
+bun test apps/registry/tests/unit.test.ts apps/registry/tests/web.test.ts
 ```
 
-Integration tests require `DATABASE_URL`:
+PostgreSQL integration tests cover publication, visibility, hidden versions, audit and HTTP/UI routes. They require `DATABASE_URL` and are skipped without it:
 
 ```bash
 DATABASE_URL=postgres://user:pass@host:5432/decli_registry \
   bun test apps/registry/tests/integration.test.ts
 ```
+
+The full registry suite is `bun test apps/registry/tests`.

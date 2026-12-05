@@ -65,12 +65,12 @@ flowchart LR
 
 **Критерии завершения:**
 
-- [ ] `bun test tests` и `bun x tsc --noEmit` проходят на чистом checkout.
-- [ ] `bun run validate:examples` и `make validate` проходят.
-- [ ] Один и тот же CLI работает из JSON, TOML, YAML и TS-конфига с одинаковым результатом.
-- [ ] `decli build` даёт один ESM-файл, который запускается без каталога `spec/`.
-- [ ] Изменение `specify-platform-stages` заархивировано, способности `cli/*` есть в `openspec/specs/`.
-- [ ] Публичный API (`runCli`, `runProgram`, `loadConfig`, `validateConfig`, `buildBundle`) покрыт контрактными тестами.
+- [x] `bun test tests` и `bun x tsc --noEmit` проходят на чистом checkout.
+- [x] `bun run validate:examples` и `make validate` проходят.
+- [x] Один и тот же CLI работает из JSON, TOML, YAML и TS-конфига с одинаковым результатом.
+- [x] `decli build` даёт один ESM-файл, который запускается без каталога `spec/`.
+- [x] Изменение `specify-platform-stages` заархивировано, способности `cli/*` есть в `openspec/specs/`.
+- [x] Публичный API (`runCli`, `runProgram`, `loadConfig`, `validateConfig`, `buildBundle`) покрыт контрактными тестами.
 
 ### Этап 02. Registry & Client
 
@@ -113,8 +113,8 @@ flowchart LR
 **MVP:**
 
 - Client Web UI на `http://127.0.0.1:7373`: каталог, установка/запуск, формы из спецификации; статическая сборка скачивается с настроенного источника, проверяется по digest и кэшируется.
-- Server Web UI: каталог пакетов, просмотр публикаций, форма публикации и управление видимостью версий.
-- Общие `ui-kit` и `ui-forms`.
+- Server Web UI (реализован server-rendered в `apps/registry`): каталог пакетов, просмотр публикаций, форма публикации и управление видимостью версий.
+- Общие `ui-kit` и `ui-forms` (целевая архитектура; для текущего Server UI не выделялись).
 
 **Отложено:**
 
@@ -227,25 +227,26 @@ flowchart LR
 
 Каждая строка — отдельное OpenSpec-изменение. Имена предложены, но не зафиксированы; способности (capabilities) обязательны.
 
-| Этап | Изменение | Способности |
-|---|---|---|
-| 01 | `specify-platform-stages` | `cli/config`, `cli/execution`, `cli/storages`, `cli/bundling` |
-| 02 | `add-registry-service` | `registry/catalog`, `registry/publishing`, `registry/auth` |
-| 02 | `add-registry-docker-deployment` | `deployment/registry-stack` |
-| 02 | `add-registry-client` | `distribution/client`, `distribution/package-format`, `distribution/install`, `registry/catalog` |
-| 03 | `add-client-web-ui` | `web/client-ui`, `web/forms` |
-| 03 | `add-server-web-ui` | `web/server-ui`, `web/package-admin` |
-| 04 | `add-streaming-protocol` | `streaming/events`, `streaming/assembler`, `streaming/revisions` |
-| 05 | `add-workflow-engine` | `workflow/steps`, `workflow/state` |
-| 06 | `add-adaptive-generation` | `generation/next-step`, `generation/ai-adapter` |
-| 07 | `add-extended-codecs` | `streaming/cbor`, `streaming/yaml`, `streaming/events`, `distribution/xml-sfc`, `cli/config` |
+| Этап | Изменение | Способности | Статус |
+|---|---|---|---|
+| 01 | `specify-platform-stages` | `cli/config`, `cli/execution`, `cli/storages`, `cli/bundling` | архив |
+| 02 | `add-registry-service` | `registry/catalog`, `registry/publishing`, `registry/auth` | архив |
+| 02 | `add-registry-docker-deployment` | `deployment/registry-stack` | архив |
+| 02 | `add-registry-client` | `distribution/client`, `distribution/package-format`, `distribution/install`, `registry/catalog` | архив |
+| 02 | `add-workspace-layout` | без новых способностей (механический перенос) | архив |
+| 03 | `add-client-web-ui` | `web/client-ui`, `web/forms` | следующий |
+| 03 | `add-server-web-ui` | `web/server-ui`, `web/package-admin` | архив |
+| 04 | `add-streaming-protocol` | `streaming/events`, `streaming/assembler`, `streaming/revisions` | план |
+| 05 | `add-workflow-engine` | `workflow/steps`, `workflow/state` | план |
+| 06 | `add-adaptive-generation` | `generation/next-step`, `generation/ai-adapter` | план |
+| 07 | `add-extended-codecs` | `streaming/cbor`, `streaming/yaml`, `streaming/events`, `distribution/xml-sfc`, `cli/config` | план |
 
 `distribution/package-format` и `distribution/install` закрыты в составе `add-registry-service` и `add-registry-client`; отдельные изменения `add-package-manifest` и `add-local-package-client` не требуются.
 
 Правила:
 
 - `specify-platform-stages` покрывает базовые спеки этапа 01; отдельное изменение `backfill-core-specs` не требуется.
-- Механический перенос в workspace (`apps/*`, `packages/*`) — отдельное изменение, без поведенческих delta-спек.
+- Механический перенос в workspace (`apps/*`, `packages/*`) выполнен изменением `add-workspace-layout`, без поведенческих delta-спек.
 - Имена способностей из таблицы используются в proposal и specs соответствующего изменения.
 
 ## 5. CLI-поверхность

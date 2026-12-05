@@ -19,6 +19,10 @@
 - Сборка `decli build` в один ESM-файл без исходного конфига.
 - Публичный API для встраивания в другие Bun-приложения.
 - CLI-валидатор конфигов и хранилищ.
+- Registry на PostgreSQL с публикацией, поиском, токенами и скачиванием пакетов.
+- Клиентские команды `pack`, `publish`, `login`, `search`, `install`, `list`, `uninstall`, `run`.
+- Server Web UI: каталог, публикация, видимость пакетов и скрытие версий.
+- Bun workspaces: `packages/schema`, `packages/core`, `apps/client`, `apps/registry`.
 
 ## Быстрый старт
 
@@ -94,17 +98,40 @@ decli <config> <command> [args...] [options...]
 - `--help`/`--version` **до** конфига относятся к раннеру, **после** — к описанному CLI.
 - Глобальные флаги: `-h/--help`, `-V/--version`, `-v/--verbose`, `-q/--quiet`.
 
+## Платформа
+
+Этап 02 реализован как вертикальный срез: подписанный пакет → registry → установка → запуск.
+
+```bash
+decli pack --config ./cli.json --key ./signing-key.json --out ./dist/infra-1.0.0.tar.gz
+decli login http://127.0.0.1:8080 --token "$DECLI_ADMIN_TOKEN"
+decli publish ./dist/infra-1.0.0.tar.gz
+decli search infra
+decli install infra@1.0.0
+decli run infra status
+```
+
+В репозитории вместо установленного `decli` используйте:
+
+```bash
+bun apps/client/src/bin/decli.ts pack --config ./cli.json --key ./signing-key.json
+```
+
+Server Web UI доступен на `http://127.0.0.1:8080/ui`: каталог, вход по токену, публикация архивов, смена `public`/`internal`, скрытие версий и audit log. Подробности — в [README registry](./apps/registry/README.md) и [инструкции по развёртыванию](./deploy/README.md).
+
 ## Документация
 
+- [Команды](./docs/commands.md) — runtime, platform, build, registry, UI и разработка.
 - [Конфигурация](./docs/configuration.md) — команды, аргументы, опции, валидаторы, хуки, `$include`.
 - [Хранилища](./docs/storages.md) — типы, пути, lifecycle, валидация и API `ctx.storages`.
 - [Сборка](./docs/build.md) — `decli build`, ограничения и запуск бандла.
-- [Публичный API](./docs/api.md) — `runCli`, `runProgram`, `loadConfig`, `validateConfig`.
-- [Разработка](./docs/development.md) — структура проекта, тесты и проверки.
+- [Публичный API](./docs/api.md) — `runCli`, `runProgram`, `runEmbedded`, `loadConfig`, `validateConfig`, `buildBundle`.
+- [Разработка](./docs/development.md) — структура workspace, тесты и проверки.
 - [Дорожная карта платформы](./docs/roadmap.md) — этапы, MVP, критерии завершения.
 - [Целевая архитектура](./docs/platform-architecture.md) — компоненты, раскладка и перенос в workspace.
 - [Архитектурные решения](./docs/adr/README.md) — ADR по форматам, ревизиям, протоколу и UI.
 - [Развёртывание registry](./deploy/README.md) — Docker Compose, smoke, обновление и откат.
+- [Server Web UI и API registry](./apps/registry/README.md) — `/ui`, `/v1`, токены и миграции.
 - [Клиент registry](./docs/registry-client.md) — `pack`, `publish`, `login`, `search`, `install`, `run`.
 - [Нормативная спецификация](./spec/spec.md) — формат `specVersion: 1`.
 - [JSON Schema](./spec/schema.json) — схема уже раскрытого конфига.
@@ -134,9 +161,12 @@ node examples/bundle/dist/hello-bundle.js greet World --shout
 bun run check
 bun x tsc --noEmit
 bun test tests
+bun test apps/registry/tests
 bun run validate:examples
 bun run validate --storages examples/tasks/cli.json examples/project-management/cli.json
 ```
+
+Тесты `apps/registry/tests` без `DATABASE_URL` пропускают PostgreSQL-интеграцию; unit/web-тесты проходят без БД.
 
 `make`-таргеты дублируют основные команды:
 
@@ -172,4 +202,8 @@ tests/            # unit/integration тесты
 - `decli build` поддерживает только ESM, `platform: "node" | "bun"`, `embedSpec: true`, ассеты `text`/`json` и single-file output. CJS, deno/neutral, `embedSpec: false`, `file`-loader и external sourcemaps пока не реализованы.
 - В бандл попадают runtime и используемые обработчики; storages и их данные остаются внешними.
 - Валидаторы и обработчики имеют полные права процесса; sandbox в v1 отсутствует.
+- Client Web UI и команда `decli ui` ещё не реализованы: этап 03 закрыт только по серверной части.
+- Нет разрешения зависимостей между пакетами, сборки мусора и каналов релизов.
+- Streaming runtime, workflow engine и adaptive generation — будущие этапы.
+- TLS и reverse proxy не входят в `deploy/`: наружу публикуется только loopback-порт, для внешнего доступа нужен отдельный прокси.
 - `spec/schema.json` описывает уже раскрытый конфиг: файлы с `$include` проверяйте через `bun run validate`.

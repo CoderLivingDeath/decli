@@ -6,17 +6,19 @@
 
 | Команда | Назначение |
 |---|---|
-| `decli pack --config <path> --key <key.json> --out <archive>` | Собрать и подписать пакет |
+| `decli pack --config <path> --key <key.json> [--out <archive>] [--include <path>]... [--version <v>]` | Собрать и подписать пакет |
 | `decli login <registry> --token <token>` | Сохранить токен |
 | `decli logout <registry>` | Удалить токен |
-| `decli search <query> [--json]` | Поиск в каталоге |
-| `decli publish <archive>` | Опубликовать пакет |
-| `decli install <archive\|name@version>` | Установить пакет |
+| `decli search <query> [--json] [--registry <url>]` | Поиск в каталоге |
+| `decli publish <archive> [--registry <url>] [--token <token>]` | Опубликовать пакет |
+| `decli install <archive\|name[@version]> [--registry <url>]` | Установить пакет |
 | `decli list` | Показать установленные пакеты |
 | `decli uninstall <name[@version]>` | Удалить установленный пакет |
 | `decli run <name[@version]> <command> [args...]` | Запустить установленную команду |
 
-Registry берётся из `--registry`, затем `DECLI_REGISTRY`, затем `http://127.0.0.1:8080`.
+В репозитории вместо установленного `decli` используйте `bun apps/client/src/bin/decli.ts`.
+
+Registry берётся из `--registry`, затем `DECLI_REGISTRY`, затем `http://127.0.0.1:8080`. `decli install name` без версии ставит `latest` — старшую стабильную видимую версию.
 
 Если для registry сохранён токен через `decli login`, команды `search` и `install` отправляют его автоматически. Это нужно для internal-пакетов и не мешает публичным.
 

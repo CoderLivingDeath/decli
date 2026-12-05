@@ -40,6 +40,7 @@ Platform plans live in `docs/roadmap.md` and `docs/platform-architecture.md`; de
 - `packages/core/src/index.ts` — public API (`runCli`, `runProgram`, `loadConfig`, `validateConfig`, types). The root `decli` package re-exports it for self-imports.
 - `tests/` — `schema`/`formats` unit tests plus `runtime/` integration tests. Runtime fixtures live in `tests/fixtures/runtime/`; integration tests use in-memory sinks, while CLI tests spawn `process.execPath`.
 - `examples/` — independent mini-projects using `$include`, value validators, and storages. Data/logs live in each example's `storages/` directory (`base: "config"`), not in the launch cwd.
+- `docs/commands.md` — runtime, platform, build, registry and development command reference.
 - `docs/roadmap.md`, `docs/platform-architecture.md`, `docs/adr/` — platform plan, target architecture and decisions. `openspec/` holds changes and the main specs.
 - `apps/registry/` — registry service (`Bun.serve`, `Bun.SQL`, `Bun.Archive`), server-rendered web UI (`app.ts`, `web.ts`), migrations, smoke script and tests. `deploy/` — Docker Compose stack and operator guide.
 - `apps/client/src/platform/` — client commands (`pack`, `publish`, `login`, `search`, `install`, `run`), local store and registry client. `tests/platform/` covers them.

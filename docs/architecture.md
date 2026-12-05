@@ -91,6 +91,8 @@ decli ./cli.ts   greet World
 
 ## 3. Карта модулей
 
+Текущая фактическая раскладка workspace описана в [development.md](./development.md). Эта карта — устройство runtime; часть путей в ней историческая, а `invocation.ts` уже не выделен: поиск команды и глобальные флаги живут в `run.ts`.
+
 ```
 packages/
 ├── schema/                 # @decli/schema
@@ -99,8 +101,7 @@ packages/
 │   └── issues.ts
 └── core/                   # @decli/core
     ├── runtime/
-    │   ├── run.ts              # оркестрация: runCli()
-    │   ├── invocation.ts       # глобальные флаги + поиск команды
+    │   ├── run.ts              # runProgram / runCli, resolvePath, lifecycle
     │   ├── parse.ts            # токенизация argv (без знания типов)
     │   ├── bind.ts             # coercion + required/choices → BoundCommand
     │   ├── validators.ts       # вызов validate-скриптов
@@ -341,7 +342,7 @@ interface RunContext extends Context {
 ## 14. Тестовая стратегия
 
 - **Юнит:** `parse.ts`, `bind.ts`, `help.ts`, `commands` — чистые функции, без spawn.
-- **Интеграция:** фикстура `tests/fixtures/runtime/` с реальными обработчиками (`greet.ts`, `math.ts`) и конфигами во всех синтаксисах; запуск через `runCli()` и через spawn `apps/client/src/bin/decli.ts`.
+- **Интеграция:** фикстура `tests/fixtures/runtime/` с реальными обработчиками (`greet.ts`, `check-env.ts`, `validation.ts`) и конфигами во всех синтаксисах; запуск через `runCli()` и через spawn `apps/client/src/bin/decli.ts`.
 - **Контрактные:** каждый пункт `spec.md` §13 → тест.
 - **Без сети и без реальных внешних бинарей.**
 
@@ -353,7 +354,7 @@ interface RunContext extends Context {
 
 | Этап | Объём | Критерий готовности |
 |---|---|---|
-| **M1. Каркас** | `runCli`, `invocation`, `help`, `--version` | `bun apps/client/src/bin/decli.ts spec/example.json --help` печатает справку, код `0`; ошибки конфига → `2` |
+| **M1. Каркас** | `runCli`, `resolvePath`, `help`, `--version` | `bun apps/client/src/bin/decli.ts spec/example.json --help` печатает справку, код `0`; ошибки конфига → `2` |
 | **M2. Парсинг** | `parse`, `bind` | 20+ юнит-тестов на argv и типы; `required`/`choices`/`env`/`default` работают |
 | **M3. Исполнение** | `handlers`, `context`, `logger` | фикстура `greet` исполняется, `ctx` соответствует `spec.md` §10, коды `0/1` |
 | **M4. Валидация и хуки** | `validators`, `hooks`, `onError` | порядок проверок из §8, `help`-хук переопределяет справку |

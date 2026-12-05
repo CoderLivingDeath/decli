@@ -76,6 +76,10 @@ docker compose ps
 
 Если `readyz` возвращает `503`, проверьте `docker compose logs db migrate registry`: причина в поле `reason` (`database`, `migrations`, `storage`).
 
-## Границы
+## Внешний доступ
 
-Server Web UI доступен по адресу `http://127.0.0.1:${REGISTRY_PORT:-8080}/ui`. TLS, reverse proxy и Client Web UI в этот стек не входят. Наружу публикуется только loopback-порт; для внешнего доступа нужен отдельный server-stack change с Caddy.
+Server Web UI доступен по адресу `http://127.0.0.1:${REGISTRY_PORT:-8080}/ui`. По умолчанию стек публикует только loopback-порт.
+
+Для внешнего доступа нужен reverse proxy с TLS перед registry. Текущий стенд `myContabo-1` использует отдельный Caddy-контейнер на порту `18084` с автоматическим Let's Encrypt-сертификатом; эта конфигурация пока не входит в репозиторий и должна быть оформлена отдельным deployment-изменением.
+
+Client Web UI, Client Web UI bundling и UI Kit в этот стек не входят.

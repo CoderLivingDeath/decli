@@ -1,0 +1,144 @@
+# Команды
+
+Справочник по текущим командам `decli`: runtime, platform-клиент, сборка, registry и разработка.
+
+В репозитории `decli` можно заменить на:
+
+```bash
+bun run cli
+# или
+bun apps/client/src/bin/decli.ts
+```
+
+## Runtime CLI
+
+| Команда | Назначение |
+|---|---|
+| `decli --help`, `decli -h` | Справка runner’а |
+| `decli --version`, `decli -V` | Версия runner’а |
+| `decli <config>` | Top-level справка описанного CLI |
+| `decli <config> --help` | Справка по конфигу |
+| `decli <config> --version` | Имя и версия из конфига |
+| `decli <config> <command> [args...]` | Выполнить команду |
+| `decli <config> <command> --help` | Справка по команде |
+| `decli <config> <command> --version` | Версия CLI |
+| `-v`, `--verbose` | Подробный вывод |
+| `-q`, `--quiet` | Тихий режим |
+
+Примеры:
+
+```bash
+decli spec/example.json --help
+decli spec/example.json greet World
+decli spec/example.json hi World --times 3 --shout
+decli spec/example.json build ./manifest.json --out ./dist
+```
+
+`--help`/`--version` до пути к конфигу относятся к runner’у, после — к описанному CLI.
+
+## Platform-команды
+
+| Команда | Назначение |
+|---|---|
+| `decli pack --config <path> --key <key.json> [--out <archive>] [--include <path>]... [--version <v>]` | Собрать и подписать пакет |
+| `decli login <registry> --token <token>` | Сохранить токен registry |
+| `decli logout <registry>` | Удалить сохранённый токен |
+| `decli search <query> [--json] [--registry <url>]` | Поиск пакетов |
+| `decli publish <archive> [--registry <url>] [--token <token>]` | Опубликовать пакет |
+| `decli install <archive\|name[@version]> [--registry <url>]` | Установить пакет |
+| `decli list` | Показать установленные пакеты |
+| `decli uninstall <name[@version]>` | Удалить установленный пакет |
+| `decli run <name[@version]> <command> [args...]` | Запустить команду установленного пакета |
+
+Особенности:
+
+- `decli pack` без `--key` берёт `DECLI_SIGNING_KEY`.
+- `--include` можно повторять.
+- `decli install name` ставит `latest` — старшую стабильную видимую версию.
+- Registry выбирается так: `--registry` → `DECLI_REGISTRY` → `http://127.0.0.1:8080`.
+- Если токен сохранён через `decli login`, `search` и `install` отправляют его автоматически. Это нужно для internal-пакетов.
+
+## Сборка и валидация
+
+| Команда | Назначение |
+|---|---|
+| `decli build --config <path>` | Собрать single-file ESM bundle |
+| `decli build --config <path> --no-minify` | Собрать без минификации |
+| `decli build --config <path> --sourcemap` | Добавить inline source map |
+| `bun packages/core/src/validate.ts <config...>` | Проверить конфиги |
+| `bun packages/core/src/validate.ts --json <config...>` | JSON-отчёт для CI |
+| `bun packages/core/src/validate.ts --storages <config...>` | Проверить хранилища read-only |
+| `bun run validate:examples` | Проверить четыре эталонных конфига |
+| `bun run validate <files...>` | Проверить переданные файлы |
+
+`bun run validate` без файлов печатает usage и завершается с кодом `2`.
+
+## Registry и Server Web UI
+
+| Команда | Назначение |
+|---|---|
+| `bun apps/registry/src/migrate.ts` | Применить миграции |
+| `bun apps/registry/src/server.ts` | Запустить registry |
+| `cd deploy && cp .env.example .env && docker compose up -d` | Поднять Docker Compose stack |
+| `./smoke.sh` или `bash smoke.sh` | Smoke-проверка registry и UI |
+| `docker compose ps` | Статус контейнеров |
+| `docker compose logs -f registry` | Логи registry |
+| `docker compose down` | Остановить, данные сохранить |
+| `docker compose down -v` | Остановить и удалить данные |
+
+Server Web UI:
+
+```text
+http://127.0.0.1:8080/ui
+```
+
+Для внешнего доступа нужен reverse proxy с TLS: стек по умолчанию публикует только loopback-порт. Текущий внешний стенд использует отдельный Caddy; его конфигурация пока не входит в репозиторий.
+
+## HTTP API registry
+
+| Метод и путь | Назначение |
+|---|---|
+| `GET /healthz` | Liveness |
+| `GET /readyz` | Readiness |
+| `GET /v1/packages?q=...` | Каталог и поиск |
+| `GET /v1/packages/{name}` | Пакет и видимые версии |
+| `GET /v1/packages/{name}/{version}` | Конкретная версия, включая скрытую |
+| `GET /v1/packages/{name}/{version}/download` | Скачать архив |
+| `POST /v1/packages` | Опубликовать архив, нужен `Bearer`-токен |
+| `GET /ui` | Server Web UI |
+| `POST /ui/login` | Вход по токену |
+| `POST /ui/logout` | Выход |
+| `POST /ui/publish` | Публикация через UI |
+| `POST /ui/packages/{name}/visibility` | Сменить `public`/`internal` |
+| `POST /ui/packages/{name}/{version}/hide` | Скрыть или вернуть версию |
+| `POST /ui/packages/{name}/{version}/delete` | Попытка удаления, всегда отклоняется |
+
+## Разработка
+
+| Команда | Назначение |
+|---|---|
+| `bun install` | Установить зависимости |
+| `bun test tests` | Основные тесты |
+| `bun test tests/runtime/run.test.ts` | Один test-файл |
+| `bun test tests/runtime/run.test.ts -t "renders top-level help"` | Один тест по имени |
+| `bun test apps/registry/tests` | Тесты registry |
+| `bun x tsc --noEmit` | Typecheck |
+| `bun run check` | Typecheck + основные тесты |
+| `make test` | Тесты |
+| `make typecheck` | Typecheck |
+| `make validate` | Validate spec + examples |
+| `make examples` | Help example-проектов |
+| `make build` | Собрать `spec/example.json` |
+| `make clean` | Удалить данные/экспорт, логи сохранить |
+| `make clean-logs` | Удалить логи примеров |
+
+`bun test apps/registry/tests` без `DATABASE_URL` пропускает PostgreSQL-интеграцию; unit/web-тесты проходят без БД.
+
+## Коды выхода
+
+| Код | Значение |
+|---|---|
+| `0` | Успех |
+| `1` | Ошибка handler’а, runtime или invalid config у validator’а |
+| `2` | Ошибка usage/spec/validation |
+| `0..255` | Число, возвращённое handler’ом, зажимается в диапазон |

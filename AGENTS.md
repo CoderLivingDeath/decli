@@ -22,6 +22,8 @@ Platform plans live in `docs/roadmap.md` and `docs/platform-architecture.md`; de
 - Run the registry: `bun apps/registry/src/server.ts` (requires `DATABASE_URL` and `DECLI_ADMIN_TOKEN`)
 - Migrate the registry: `bun apps/registry/src/migrate.ts`
 - Deploy the registry stack: `cd deploy && cp .env.example .env && docker compose up -d`
+- Pack a package: `bun src/bin/decli.ts pack --config <config> --key <key.json> --out <archive>`
+- Publish/install/run: `bun src/bin/decli.ts publish|install|run ...` (see `docs/registry-client.md`)
 
 `bun run validate` with no file arguments only prints usage and exits `2`; the package script does not include default files. `bun run validate:examples` covers only `spec/example.*`, not `examples/`.
 
@@ -40,6 +42,7 @@ Platform plans live in `docs/roadmap.md` and `docs/platform-architecture.md`; de
 - `examples/` — independent mini-projects using `$include`, value validators, and storages. Data/logs live in each example's `storages/` directory (`base: "config"`), not in the launch cwd.
 - `docs/roadmap.md`, `docs/platform-architecture.md`, `docs/adr/` — platform plan, target architecture and decisions. `openspec/` holds changes and the main specs.
 - `apps/registry/` — registry service (`Bun.serve`, `Bun.SQL`, `Bun.Archive`), migrations, smoke script and tests. `deploy/` — Docker Compose stack and operator guide.
+- `src/platform/` — client commands (`pack`, `publish`, `login`, `search`, `install`, `run`), local store and registry client. `tests/platform/` covers them.
 
 ## Non-obvious behavior
 

@@ -132,3 +132,21 @@ export async function getVersion(
     signed: signedOf(row.signatures),
   };
 }
+
+export async function getArchivePath(
+  sql: Database,
+  name: string,
+  version: string,
+): Promise<{ path: string; digest: string } | null> {
+  const rows = await sql`
+    SELECT archive_path, digest
+    FROM versions
+    WHERE package_name = ${name} AND version = ${version}
+    LIMIT 1
+  `;
+  const row = rows[0] as Record<string, unknown> | undefined;
+  if (row === undefined) {
+    return null;
+  }
+  return { path: asString(row.archive_path), digest: asString(row.digest) };
+}

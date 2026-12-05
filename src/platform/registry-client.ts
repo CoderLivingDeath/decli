@@ -1,0 +1,190 @@
+import { PlatformError } from "./errors";
+
+export interface RegistryPackageSummary {
+  name: string;
+  description: string;
+  latestVersion: string | null;
+}
+
+export interface RegistryVersionSummary {
+  version: string;
+  digest: string;
+  revision: string;
+  publishedAt: string;
+  signed: boolean;
+}
+
+export interface RegistryPackageDetails {
+  name: string;
+  description: string;
+  versions: RegistryVersionSummary[];
+}
+
+export interface PublishedResult {
+  name: string;
+  version: string;
+  digest: string;
+  revision: string;
+}
+
+export function isPrerelease(version: string): boolean {
+  return version.includes("-");
+}
+
+export function compareVersions(left: string, right: string): number {
+  const leftParts = left.split("+")[0]!.split(".");
+  const rightParts = right.split("+")[0]!.split(".");
+  for (let index = 0; index < 3; index += 1) {
+    const leftValue = Number(leftParts[index] ?? "0");
+    const rightValue = Number(rightParts[index] ?? "0");
+    if (leftValue !== rightValue) {
+      return leftValue - rightValue;
+    }
+  }
+  return 0;
+}
+
+export function highestVersion(
+  versions: readonly { version: string }[],
+  includePrerelease = false,
+): string | undefined {
+  return versions
+    .filter((entry) => includePrerelease || !isPrerelease(entry.version))
+    .sort((left, right) => compareVersions(left.version, right.version))
+    .at(-1)?.version;
+}
+
+async function requestJson<T>(
+  registry: string,
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${registry}${path}`, {
+      ...init,
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch (error) {
+    throw new PlatformError(
+      `cannot reach registry ${registry}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+
+  if (!response.ok) {
+    let message = `registry returned ${response.status}`;
+    try {
+      const body = (await response.json()) as { error?: { message?: unknown } };
+      if (typeof body.error?.message === "string") {
+        message = body.error.message;
+      }
+    } catch {
+      // keep the status message
+    }
+    throw new PlatformError(message);
+  }
+
+  return (await response.json()) as T;
+}
+
+export async function search(
+  registry: string,
+  query: string,
+): Promise<RegistryPackageSummary[]> {
+  const body = await requestJson<{ packages?: RegistryPackageSummary[] }>(
+    registry,
+    `/v1/packages?q=${encodeURIComponent(query)}`,
+  );
+  return body.packages ?? [];
+}
+
+export async function getPackage(
+  registry: string,
+  name: string,
+): Promise<RegistryPackageDetails> {
+  return requestJson<RegistryPackageDetails>(
+    registry,
+    `/v1/packages/${encodeURIComponent(name)}`,
+  );
+}
+
+export async function getVersion(
+  registry: string,
+  name: string,
+  version: string,
+): Promise<RegistryVersionSummary> {
+  if (version === "latest") {
+    const details = await getPackage(registry, name);
+    const latest = highestVersion(details.versions);
+    if (latest === undefined) {
+      throw new PlatformError(`package ${name} has no stable versions`);
+    }
+    version = latest;
+  }
+  return requestJson<RegistryVersionSummary>(
+    registry,
+    `/v1/packages/${encodeURIComponent(name)}/${encodeURIComponent(version)}`,
+  );
+}
+
+export async function download(
+  registry: string,
+  name: string,
+  version: string,
+): Promise<{ bytes: Uint8Array; digest: string }> {
+  const url = `${registry}/v1/packages/${encodeURIComponent(name)}/${encodeURIComponent(version)}/download`;
+  let response: Response;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+  } catch (error) {
+    throw new PlatformError(
+      `cannot download ${name}@${version}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  if (!response.ok) {
+    throw new PlatformError(`cannot download ${name}@${version}: registry returned ${response.status}`);
+  }
+  const digest = response.headers.get("x-decli-digest");
+  if (digest === null || digest.length === 0) {
+    throw new PlatformError(`registry did not return a digest for ${name}@${version}`);
+  }
+  return { bytes: new Uint8Array(await response.arrayBuffer()), digest };
+}
+
+export async function publish(
+  registry: string,
+  token: string,
+  bytes: Uint8Array,
+): Promise<PublishedResult> {
+  let response: Response;
+  try {
+    response = await fetch(`${registry}/v1/packages`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/gzip",
+      },
+      body: bytes,
+      signal: AbortSignal.timeout(60_000),
+    });
+  } catch (error) {
+    throw new PlatformError(
+      `cannot publish to ${registry}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+
+  if (!response.ok) {
+    let message = `publish failed with status ${response.status}`;
+    try {
+      const body = (await response.json()) as { error?: { message?: unknown } };
+      if (typeof body.error?.message === "string") {
+        message = body.error.message;
+      }
+    } catch {
+      // keep the status message
+    }
+    throw new PlatformError(message);
+  }
+
+  return (await response.json()) as PublishedResult;
+}

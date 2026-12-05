@@ -24,7 +24,7 @@
 | # | Этап | Статус | Основной результат |
 |---|---|---|---|
 | 01 | Core Runtime | реализован, спеки в `specify-platform-stages` | Декларативный runtime, хранилища, сборка |
-| 02 | Registry & Client | частично: registry backend | Установка, запуск и публикация пакетов |
+| 02 | Registry & Client | частично: registry + client | Установка, запуск и публикация пакетов |
 | 03 | Web Interfaces | план | Клиентский и серверный веб-интерфейсы |
 | 04 | Streaming Runtime | план | Потоковое создание и ревизии команд |
 | 05 | Workflow Engine | план | Поэтапное исполнение с сохранением состояния |
@@ -82,6 +82,7 @@ flowchart LR
 - Манифест пакета, digest `sha256`, подпись Ed25519.
 - Кэш и content-addressed хранилище на клиенте.
 - One-command Docker deployment registry backend: PostgreSQL, миграции, healthchecks, smoke.
+- CLI-клиент: `pack`, `publish`, `login`, `search`, `install`, `list`, `uninstall`, `run`.
 
 **Отложено:**
 
@@ -96,6 +97,7 @@ flowchart LR
 **Критерии завершения:**
 
 - [ ] `decli install <archive|name@version>` устанавливает пакет и печатает его digest.
+- [ ] `decli pack` собирает подписанный пакет, а `decli publish` публикует его в registry.
 - [ ] `decli run <name> <command>` работает без сети, если логика команды не требует сети.
 - [ ] Подмена файла в архиве обнаруживается до исполнения; обработчик не вызывается.
 - [ ] `decli publish`, `decli search`, `decli login` проходят интеграционный сценарий на локальном стенде.
@@ -232,6 +234,7 @@ flowchart LR
 | 02 | `add-local-package-client` | `distribution/install`, `distribution/cache` |
 | 02 | `add-registry-service` | `registry/catalog`, `registry/publishing`, `registry/auth` |
 | 02 | `add-registry-docker-deployment` | `deployment/registry-stack` |
+| 02 | `add-registry-client` | `distribution/client`, `distribution/package-format`, `distribution/install`, `registry/catalog` |
 | 03 | `add-client-web-ui` | `web/client-ui`, `web/forms` |
 | 03 | `add-server-web-ui` | `web/server-ui`, `web/package-admin` |
 | 04 | `add-streaming-protocol` | `streaming/events`, `streaming/assembler`, `streaming/revisions` |

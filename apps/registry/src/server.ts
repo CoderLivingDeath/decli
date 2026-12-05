@@ -1,7 +1,7 @@
 import { loadConfig } from "./config";
 import { createDb, checkDatabase, migrationsCurrent } from "./db";
 import { bootstrapAdminToken, authenticate, hasPermission } from "./auth";
-import { listPackages, getPackage, getVersion } from "./catalog";
+import { listPackages, getPackage, getVersion, getArchivePath } from "./catalog";
 import { HttpError } from "./errors";
 import { publishPackage } from "./publish";
 import { canWriteDataDir } from "./store";
@@ -79,6 +79,33 @@ async function handle(request: Request): Promise<Response> {
       );
     }
     return json({ name, ...details });
+  }
+
+  if (request.method === "GET" && segments.length === 5 && segments[4] === "download") {
+    const name = segments[2]!;
+    const version = segments[3]!;
+    const archive = await getArchivePath(sql, name, version);
+    if (archive === null) {
+      return json(
+        { error: { code: "not_found", message: `${name}@${version} not found` } },
+        404,
+      );
+    }
+    const file = Bun.file(archive.path);
+    if (!(await file.exists())) {
+      return json(
+        { error: { code: "not_found", message: `archive for ${name}@${version} is missing` } },
+        404,
+      );
+    }
+    return new Response(file, {
+      headers: {
+        "content-type": "application/gzip",
+        "content-length": String(file.size),
+        "x-decli-digest": archive.digest,
+        "cache-control": "no-store",
+      },
+    });
   }
 
   if (request.method === "POST" && segments.length === 2) {

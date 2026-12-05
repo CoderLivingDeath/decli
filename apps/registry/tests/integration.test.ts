@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { createDb, migrationsCurrent, type Database } from "../src/db";
 import { runMigrations } from "../src/migrations";
 import { bootstrapAdminToken, authenticate, hashToken, hasPermission } from "../src/auth";
-import { getPackage, getVersion, listPackages } from "../src/catalog";
+import { getPackage, getVersion, listPackages, getArchivePath } from "../src/catalog";
 import { publishPackage } from "../src/publish";
 import type { RegistryConfig } from "../src/config";
 import { createSignedPackage } from "./fixtures";
@@ -66,6 +66,10 @@ describeDb("registry with PostgreSQL", () => {
 
     const version = await getVersion(sql, "infra", "1.2.0");
     expect(version?.revision).toBe(fixture.digest);
+
+    const archive = await getArchivePath(sql, "infra", "1.2.0");
+    expect(archive?.digest).toBe(fixture.digest);
+    expect(await Bun.file(archive!.path).exists()).toBe(true);
   });
 
   test("searches by substring", async () => {

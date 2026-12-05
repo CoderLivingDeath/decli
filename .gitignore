@@ -16,3 +16,6 @@ examples/project-management/projects.json
 examples/project-management/logs/
 examples/project-management/storages/*
 !examples/project-management/storages/.gitkeep
+
+# registry runtime data
+apps/registry/data/

@@ -1,0 +1,111 @@
+import { describe, expect, test } from "bun:test";
+import { manifestDigest, sha256Hex } from "../src/crypto";
+import { hashToken } from "../src/auth";
+import { parseManifest, verifyPackage } from "../src/package";
+import type { PackageManifest } from "../src/package";
+import { createSignedPackage } from "./fixtures";
+
+describe("canonical manifest digest", () => {
+  test("ignores key order, signatures and revision", () => {
+    const base: PackageManifest = {
+      manifestVersion: 1,
+      name: "demo",
+      version: "1.0.0",
+      revision: "one",
+      specVersion: 1,
+      decliEngine: ">=0.1.0",
+      entry: "cli.json",
+      files: [{ path: "cli.json", size: 2, sha256: sha256Hex("{}") }],
+      signatures: [],
+      createdAt: "2026-01-01T00:00:00.000Z",
+    };
+
+    const reordered: PackageManifest = {
+      createdAt: "2026-01-01T00:00:00.000Z",
+      signatures: [{ keyId: "x", algorithm: "ed25519", value: "x" }],
+      files: [{ sha256: sha256Hex("{}"), size: 2, path: "cli.json" }],
+      entry: "cli.json",
+      decliEngine: ">=0.1.0",
+      specVersion: 1,
+      revision: "two",
+      version: "1.0.0",
+      name: "demo",
+      manifestVersion: 1,
+    };
+
+    expect(manifestDigest(base)).toBe(manifestDigest(reordered));
+  });
+});
+
+describe("token hashing", () => {
+  test("is deterministic and does not expose the token", () => {
+    expect(hashToken("secret")).toBe(hashToken("secret"));
+    expect(hashToken("secret")).not.toContain("secret");
+  });
+});
+
+describe("manifest validation", () => {
+  test("rejects unsafe file paths", () => {
+    expect(() =>
+      parseManifest({
+        manifestVersion: 1,
+        name: "demo",
+        version: "1.0.0",
+        revision: "x",
+        specVersion: 1,
+        decliEngine: ">=0.1.0",
+        entry: "cli.json",
+        files: [{ path: "../escape", size: 1, sha256: "0".repeat(64) }],
+        signatures: [{ keyId: "k", algorithm: "ed25519", value: "x" }],
+        createdAt: "2026-01-01T00:00:00.000Z",
+      }),
+    ).toThrow("unsafe archive path");
+  });
+});
+
+describe("package verification", () => {
+  test("accepts a valid signed archive", async () => {
+    const fixture = await createSignedPackage();
+    const verified = await verifyPackage(fixture.bytes, {
+      [fixture.keyId]: fixture.publicKey,
+    });
+    expect(verified.digest).toBe(fixture.digest);
+    expect(verified.revision).toBe(fixture.digest);
+  });
+
+  test("rejects an unknown signing key", async () => {
+    const fixture = await createSignedPackage();
+    await expect(verifyPackage(fixture.bytes, {})).rejects.toThrow(
+      "no trusted signature verifies the manifest digest",
+    );
+  });
+
+  test("rejects an archive without a root manifest", async () => {
+    const archive = new Bun.Archive({ "cli.json": "{}" }, { compress: "gzip" });
+    const bytes = new Uint8Array(await archive.bytes());
+    await expect(verifyPackage(bytes, {})).rejects.toThrow("archive has no root manifest.json");
+  });
+
+  test("rejects a file digest mismatch", async () => {
+    const content = "hello";
+    const contentBytes = new TextEncoder().encode(content);
+    const manifest = {
+      manifestVersion: 1,
+      name: "demo",
+      version: "1.0.0",
+      revision: "pending",
+      specVersion: 1,
+      decliEngine: ">=0.1.0",
+      entry: "cli.json",
+      files: [{ path: "cli.json", size: contentBytes.byteLength, sha256: sha256Hex("other") }],
+      signatures: [{ keyId: "test-key", algorithm: "ed25519", value: Buffer.alloc(64).toString("base64") }],
+      createdAt: "2026-01-01T00:00:00.000Z",
+    };
+    const archive = new Bun.Archive(
+      { "manifest.json": JSON.stringify(manifest), "cli.json": content },
+      { compress: "gzip" },
+    );
+    const bytes = new Uint8Array(await archive.bytes());
+    await expect(verifyPackage(bytes, {})).rejects.toThrow("digest does not match the manifest");
+  });
+});

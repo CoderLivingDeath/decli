@@ -1,0 +1,11 @@
+{
+  "name": "@decli/registry",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun src/server.ts",
+    "migrate": "bun src/migrate.ts",
+    "test": "bun test tests"
+  }
+}

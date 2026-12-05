@@ -25,6 +25,9 @@
     "validate": "bun src/validate.ts",
     "validate:examples": "bun src/validate.ts spec/example.json spec/example.toml spec/example.yaml spec/example.config.ts",
     "test": "bun test tests",
+    "test:registry": "bun test apps/registry/tests",
+    "registry:start": "bun apps/registry/src/server.ts",
+    "registry:migrate": "bun apps/registry/src/migrate.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

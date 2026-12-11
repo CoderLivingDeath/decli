@@ -13,6 +13,8 @@ export const NAME_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 export const IDENTIFIER_PATTERN = /^[a-z][A-Za-z0-9]*$/;
 export const HANDLER_REF_PATTERN =
   /^\.{1,2}\/[^#\\]+#(default|[A-Za-z_$][A-Za-z0-9_$]*)$/;
+export const SCRIPT_REF_PATTERN =
+  /^script:[a-z][a-z0-9-]*#[A-Za-z_$][A-Za-z0-9_$]*$/;
 export const VERSION_PATTERN =
   /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
 
@@ -71,11 +73,15 @@ const identifierSchema = z
   .string()
   .regex(IDENTIFIER_PATTERN, 'expected camelCase, e.g. "maxRetries"');
 
+const REFERENCE_PATTERN = new RegExp(
+  `(?:${HANDLER_REF_PATTERN.source})|(?:${SCRIPT_REF_PATTERN.source})`,
+);
+
 const handlerRefSchema = z
   .string()
   .regex(
-    HANDLER_REF_PATTERN,
-    'expected a relative module reference like "./handlers/greet.ts#run"',
+    REFERENCE_PATTERN,
+    'expected a relative module reference like "./handlers/greet.ts#run" or "script:<id>#<export>"',
   );
 
 const handlerFunctionSchema = z.custom<HandlerFunction>(

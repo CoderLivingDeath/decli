@@ -218,6 +218,9 @@ export async function run(ctx: RunContext): Promise<void | number> {
 | `.toml` | TOML |
 | `.yaml`, `.yml` | YAML |
 | `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs` | TypeScript/JavaScript |
+| `.decli.xml` | XML single-file application (XML SFC) |
+
+`.decli.xml` — один документ `<decli>` с телом конфига в CDATA и скриптами; ссылки на них имеют вид `script:<id>#<export>`. Обычный `.xml` не является конфигом.
 
 TS/JS-конфиг должен экспортировать `default` или именованный `config`:
 

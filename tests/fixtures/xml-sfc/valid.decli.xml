@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Single-file fixture: YAML config plus a TypeScript script. -->
+<decli>
+  <config lang="yaml"><![CDATA[
+specVersion: 1
+name: xml-cli
+version: 1.0.0
+description: XML fixture
+variables:
+  greeting: Hello
+commands:
+  greet:
+    description: Greet somebody
+    handler: "script:main#run"
+    args:
+      - name: name
+        type: string
+        description: Person to greet
+        required: true
+    options:
+      - name: code
+        long: code
+        type: int
+        description: Exit code to return
+        default: 0
+  ]]></config>
+  <script id="main" lang="ts"><![CDATA[
+import { greeting } from "./support/greeting.ts";
+
+export function run(ctx: any): number {
+  const name = String(ctx.namedArgs.name ?? "");
+  ctx.log("info", `${greeting} ${name}`);
+
+  return typeof ctx.options.code === "number" ? ctx.options.code : 0;
+}
+  ]]></script>
+</decli>

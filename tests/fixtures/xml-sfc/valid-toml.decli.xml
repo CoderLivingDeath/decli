@@ -1,0 +1,15 @@
+<decli>
+  <config lang="toml"><![CDATA[
+specVersion = 1
+name = "xml-toml"
+
+[commands.ping]
+description = "Ping"
+handler = "script:main#ping"
+  ]]></config>
+  <script id="main" lang="ts"><![CDATA[
+export function ping(): number {
+  return 0;
+}
+  ]]></script>
+</decli>

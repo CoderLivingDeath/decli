@@ -205,7 +205,7 @@ tests/            # unit/integration тесты
 - `decli build` поддерживает только ESM, `platform: "node" | "bun"`, `embedSpec: true`, ассеты `text`/`json` и single-file output. CJS, deno/neutral, `embedSpec: false`, `file`-loader и external sourcemaps пока не реализованы.
 - В бандл попадают runtime и используемые обработчики; storages и их данные остаются внешними.
 - Валидаторы и обработчики имеют полные права процесса; sandbox в v1 отсутствует.
-- `decli ui` поднимает loopback-сервер, health и статику UI-сборки; API каталога, install и run ещё не реализованы.
+- `decli ui` поднимает loopback-сервер, раздаёт UI-сборку и отдаёт API v1: каталог, дескрипторы команд, install и запуск команд дочерним процессом с выводом и exit code как у `decli run`.
 - Нет разрешения зависимостей между пакетами, сборки мусора и каналов релизов.
 - Streaming runtime, workflow engine и adaptive generation — будущие этапы.
 - TLS и reverse proxy не входят в `deploy/`: наружу публикуется только loopback-порт, для внешнего доступа нужен отдельный прокси.

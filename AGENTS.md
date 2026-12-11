@@ -58,7 +58,7 @@ Platform plans live in `docs/roadmap.md` and `docs/platform-architecture.md`; de
 - `storages` are created/validated by `StorageRegistry` in `packages/core/src/storage/registry.ts`. `base` selects `app` (`RunOptions.appDir`, default config dir), `cwd`, `config`, or `temp` (`RunOptions.tempDir`, default `os.tmpdir()/decli`). Paths must stay inside the base. `create` controls `onLoad`/`onRun`/`onAccess`; cleanup runs after `onError` and never overrides the exit code.
 - `log` storages append rather than truncate. The examples set `cleanup: "never"` so logs survive runs; `make clean` preserves logs and `make clean-logs` removes them.
 - Storage validation errors before the handler are `SpecError` (`2`); storage I/O inside a handler surfaces as a runtime failure (`1`). `--storages` validates existing files without creating missing ones.
-- `decli build` is an ESM single-file MVP: only `platform: "node" | "bun"`, `embedSpec: true`, inline sourcemaps, `text`/`json` assets and `bundle.include`. CJS, deno/neutral, `embedSpec: false`, external sourcemaps and `file` assets are rejected. Storages stay external runtime files.
+- `decli build` supports ESM/CJS, `platform: "node" | "bun" | "deno" | "neutral"`, `embedSpec: true|false`, inline/linked sourcemaps, `text`/`json`/`file`/`dataurl`/`base64` assets, `bundle.include` and `legalComments`. `deno`/`neutral` build as node-compatible ESM; `file` assets and external maps add files next to the bundle. Storages stay external runtime files.
 
 ## Platform roadmap
 

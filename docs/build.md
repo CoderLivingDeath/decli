@@ -1,6 +1,6 @@
 # Сборка (`decli build`)
 
-`decli build` собирает конфиг и используемые обработчики в один ESM-файл, который запускается без исходного `cli.json` и без handler-файлов.
+`decli build` собирает конфиг и используемые обработчики в один JS-файл (ESM или CJS), который запускается без исходных handler-файлов. При `embedSpec: true` (по умолчанию) конфиг тоже вшит; при `embedSpec: false` он читается при запуске.
 
 ```bash
 decli build --config spec/example.json
@@ -18,31 +18,52 @@ decli build --config <path> [--minify|--no-minify] [--sourcemap]
 | `--config` | Путь к конфигу, обязателен |
 | `--minify` | Включить минификацию (по умолчанию включена) |
 | `--no-minify` | Отключить минификацию |
-| `--sourcemap` | Встроенный inline source map |
+| `--sourcemap` | Встроенный inline source map (переопределяет спеку) |
 | `-h`, `--help` | Справка build-режима |
 
 `decli build` — отдельный режим раннера. Пользовательская команда `build` запускается как обычно: `decli ./cli.json build`.
 
 ## Что поддерживается
 
-- ESM.
-- `platform: "node"` и `platform: "bun"`.
-- `embedSpec: true` (по умолчанию).
-- `output`, `minify`, `sourcemap` (`true`/`inline`), `external`, `define`.
+- ESM и CJS.
+- `platform: "node" | "bun" | "deno" | "neutral"`.
+- `embedSpec: true` (по умолчанию) и `false`.
+- `output`, `minify`, `sourcemap` (`true`/`inline`/`external`), `external`, `define`.
 - `bundle.include` — glob-модули, которые нужно принудительно включить.
-- `bundle.assets` с loader’ами `text` и `json`.
+- `bundle.assets` с loader’ами `text`, `json`, `file`, `dataurl`, `base64`.
+- `legalComments`: `none`, `inline`, `eof`.
+
+## Форматы и платформы
+
+- `format: "esm"` требует `.js` или `.mjs`; `format: "cjs"` — `.js` или `.cjs`.
+- У Bun нет target’ов `deno` и `neutral`: оба собираются как node-совместимый ESM. Этого достаточно для запуска в Deno и в любом Node-совместимом окружении; браузерный polyfill не используется.
+- `bundle.target` схема принимает, но сборка его не использует: target определяется `platform`.
+- Code splitting не поддерживается: код выхода — один файл.
+
+## Ассеты и source map
+
+- `text` вшивает содержимое как строку, `json` — как значение.
+- `dataurl` вшивает data URL, `base64` — только base64-строку.
+- `file` копирует файл рядом с бандлом под хэшированным именем и экспортирует относительный путь. Это единственный loader, который создаёт дополнительный файл.
+- `sourcemap: "external"` создаёт `.map` рядом с бандлом и добавляет `//# sourceMappingURL`; `true`/`"inline"` оставляют карту внутри файла.
+
+## Legal comments
+
+- `none` (по умолчанию) удаляет комментарии вида `/*! ... */`.
+- `inline` оставляет их на месте.
+- `eof` переносит их в конец файла.
+
+## embedSpec: false
+
+Спека не вшивается: бандл читает конфиг во время запуска относительно своего каталога. Конфиг нужно распространять вместе с бандлом. Обработчики и валидаторы при этом остаются вшитыми. Для Node конфиг должен быть JSON/TOML/YAML; TypeScript-конфиг читается только под Bun.
 
 ## Что пока не поддерживается
 
-- CJS.
-- `platform: "deno"` и `"neutral"`.
-- `embedSpec: false`.
-- `sourcemap: "external"` и `"linked"`.
-- `assets` loader `file` и `dataurl`/`base64` (в текущем Bun loader mapping).
-- `legalComments`, отличные от `none`.
 - Экзотические `bundle.target` (поле принимается, но target определяется платформой).
+- Code splitting и несколько entry-точек.
+- Ассеты с loader’ами вне списка `text`, `json`, `file`, `dataurl`, `base64`.
 
-При использовании неподдерживаемой опции сборка завершается ошибкой с кодом `2`, а не игнорирует её молча.
+При использовании неподдерживаемой опции или несовместимой пары формат/расширение сборка завершается ошибкой с кодом `2`, а не игнорирует её молча.
 
 ## Поля bundle
 
@@ -55,6 +76,7 @@ decli build --config <path> [--minify|--no-minify] [--sourcemap]
     "minify": true,
     "sourcemap": false,
     "embedSpec": true,
+    "legalComments": "none",
     "external": ["sharp"],
     "define": {
       "process.env.NODE_ENV": "\"production\""
@@ -83,8 +105,9 @@ decli build --config <path> [--minify|--no-minify] [--sourcemap]
 3. В entry импортируются только эти модули.
 4. Для JSON/TOML/YAML конфиг вшивается как объект.
 5. Для TS-конфига entry импортирует сам модуль конфига, чтобы сохранить inline-функции.
-6. `Bun.build` собирает один ESM-файл; `splitting` выключен.
-7. Собранный entry вызывает `runEmbedded`, который не читает конфиг с диска.
+6. При `embedSpec: false` entry вычисляет путь к конфигу от `process.argv[1]` и загружает его через `loadConfig` при запуске.
+7. `Bun.build` собирает один ESM или CJS-файл; `splitting` выключен.
+8. Собранный entry вызывает `runEmbedded`, который не читает вшитый конфиг с диска.
 
 ## Storages
 

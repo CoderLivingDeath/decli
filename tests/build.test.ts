@@ -294,7 +294,176 @@ export function run(): void {
     expect(result.stderr).toContain("error:");
   });
 
-  test("rejects CJS format in the MVP", async () => {
+  test("builds and runs a CJS bundle", async () => {
+    const dir = await makeDir();
+    const configPath = join(dir, "cli.json");
+
+    await writeFile(
+      join(dir, "handlers.ts"),
+      `export function run(ctx) {
+  process.stdout.write("CJS " + String(ctx.namedArgs.name) + "\\n");
+}
+`,
+      "utf8",
+    );
+    await writeFile(
+      configPath,
+      jsonConfig(
+        `"greet": {
+          "description": "Greet",
+          "handler": "./handlers.ts#run",
+          "args": [
+            { "name": "name", "type": "string", "description": "Name", "required": true }
+          ]
+        }`,
+        `{ "output": "./dist/cli.cjs", "format": "cjs" }`,
+      ),
+      "utf8",
+    );
+
+    expect(build(configPath, dir).code).toBe(0);
+    expect(await readdir(join(dir, "dist"))).toEqual(["cli.cjs"]);
+
+    const result = runBundle(join(dir, "dist", "cli.cjs"), dir, "greet", "World");
+    expect(result.code).toBe(0);
+    expect(result.stdout).toBe("CJS World\n");
+  });
+
+  test("builds deno and neutral platforms and runs the result", async () => {
+    const dir = await makeDir();
+    const configPath = join(dir, "cli.json");
+
+    await writeFile(
+      join(dir, "handlers.ts"),
+      `export function run(): void {
+  process.stdout.write("platform ok\\n");
+}
+`,
+      "utf8",
+    );
+
+    for (const platform of ["deno", "neutral"]) {
+      await writeFile(
+        configPath,
+        jsonConfig(
+          `"go": { "description": "Go", "handler": "./handlers.ts#run" }`,
+          `{ "output": "./dist-${platform}/cli.js", "platform": "${platform}" }`,
+        ),
+        "utf8",
+      );
+
+      expect(build(configPath, dir).code).toBe(0);
+
+      const result = runBundle(join(dir, `dist-${platform}`, "cli.js"), dir, "go");
+      expect(result.code).toBe(0);
+      expect(result.stdout).toBe("platform ok\n");
+    }
+  });
+
+  test("reads the config at runtime when embedSpec is false", async () => {
+    const dir = await makeDir();
+    const configPath = join(dir, "cli.json");
+    const config = {
+      specVersion: 1,
+      name: "external-spec",
+      bundle: { output: "./dist/cli.js", embedSpec: false },
+      commands: {
+        go: { description: "Before", handler: "./handlers.ts#run" },
+      },
+    };
+
+    await writeFile(
+      join(dir, "handlers.ts"),
+      `export function run(): void {
+  process.stdout.write("external spec\\n");
+}
+`,
+      "utf8",
+    );
+    await writeFile(configPath, JSON.stringify(config), "utf8");
+
+    expect(build(configPath, dir).code).toBe(0);
+
+    const result = runBundle(join(dir, "dist", "cli.js"), dir, "go");
+    expect(result.code).toBe(0);
+    expect(result.stdout).toBe("external spec\n");
+
+    config.commands.go.description = "After";
+    await writeFile(configPath, JSON.stringify(config), "utf8");
+
+    const help = runBundle(join(dir, "dist", "cli.js"), dir, "--help");
+    expect(help.code).toBe(0);
+    expect(help.stdout).toContain("After");
+  });
+
+  test("bundles file assets and runs them from the output directory", async () => {
+    const dir = await makeDir();
+    const configPath = join(dir, "cli.json");
+
+    await writeFile(join(dir, "message.txt"), "file asset\n", "utf8");
+    await writeFile(
+      join(dir, "handlers.ts"),
+      `import message from "./message.txt";
+import { readFileSync } from "node:fs";
+
+export function run(): void {
+  process.stdout.write(readFileSync(new URL(message, import.meta.url), "utf8"));
+}
+`,
+      "utf8",
+    );
+    await writeFile(
+      configPath,
+      jsonConfig(
+        `"show": { "description": "Show", "handler": "./handlers.ts#run" }`,
+        `{ "output": "./dist/cli.js", "assets": { ".txt": "file" } }`,
+      ),
+      "utf8",
+    );
+
+    expect(build(configPath, dir).code).toBe(0);
+
+    const files = await readdir(join(dir, "dist"));
+    expect(files).toHaveLength(2);
+    expect(files.some((file) => file.endsWith(".txt"))).toBe(true);
+
+    const result = runBundle(join(dir, "dist", "cli.js"), dir, "show");
+    expect(result.code).toBe(0);
+    expect(result.stdout).toBe("file asset\n");
+  });
+
+  test("bundles dataurl assets", async () => {
+    const dir = await makeDir();
+    const configPath = join(dir, "cli.json");
+
+    await writeFile(join(dir, "message.txt"), "data url asset\n", "utf8");
+    await writeFile(
+      join(dir, "handlers.ts"),
+      `import message from "./message.txt";
+
+export function run(): void {
+  process.stdout.write(message);
+}
+`,
+      "utf8",
+    );
+    await writeFile(
+      configPath,
+      jsonConfig(
+        `"show": { "description": "Show", "handler": "./handlers.ts#run" }`,
+        `{ "output": "./dist/cli.js", "assets": { ".txt": "dataurl" } }`,
+      ),
+      "utf8",
+    );
+
+    expect(build(configPath, dir).code).toBe(0);
+
+    const result = runBundle(join(dir, "dist", "cli.js"), dir, "show");
+    expect(result.code).toBe(0);
+    expect(result.stdout).toMatch(/^data:text\/plain/);
+  });
+
+  test("emits a linked external source map", async () => {
     const dir = await makeDir();
     const configPath = join(dir, "cli.json");
 
@@ -303,14 +472,84 @@ export function run(): void {
       configPath,
       jsonConfig(
         `"go": { "description": "Go", "handler": "./handlers.ts#run" }`,
-        `{ "output": "./dist/cli.cjs", "format": "cjs" }`,
+        `{ "output": "./dist/cli.js", "sourcemap": "external" }`,
+      ),
+      "utf8",
+    );
+
+    expect(build(configPath, dir).code).toBe(0);
+
+    const files = await readdir(join(dir, "dist"));
+    expect(files.sort()).toEqual(["cli.js", "cli.js.map"]);
+    expect(await readFile(join(dir, "dist", "cli.js"), "utf8")).toContain(
+      "sourceMappingURL=cli.js.map",
+    );
+
+    const result = runBundle(join(dir, "dist", "cli.js"), dir, "go");
+    expect(result.code).toBe(0);
+  });
+
+  test("keeps legal comments inline or at the end of the bundle", async () => {
+    const dir = await makeDir();
+    const configPath = join(dir, "cli.json");
+
+    await writeFile(
+      join(dir, "handlers.ts"),
+      `/*! decli license */
+export function run(): void {
+  process.stdout.write("license ok\\n");
+}
+`,
+      "utf8",
+    );
+
+    for (const mode of ["none", "inline", "eof"]) {
+      await writeFile(
+        configPath,
+        jsonConfig(
+          `"go": { "description": "Go", "handler": "./handlers.ts#run" }`,
+          `{ "output": "./dist-${mode}/cli.js", "legalComments": "${mode}" }`,
+        ),
+        "utf8",
+      );
+
+      expect(build(configPath, dir).code).toBe(0);
+
+      const text = await readFile(join(dir, `dist-${mode}`, "cli.js"), "utf8");
+
+      if (mode === "none") {
+        expect(text).not.toContain("decli license");
+      } else {
+        expect(text).toContain("decli license");
+      }
+
+      if (mode === "eof") {
+        expect(text.trimEnd().endsWith("/*! decli license */")).toBe(true);
+      }
+
+      const result = runBundle(join(dir, `dist-${mode}`, "cli.js"), dir, "go");
+      expect(result.code).toBe(0);
+      expect(result.stdout).toBe("license ok\n");
+    }
+  });
+
+  test("rejects an unsupported format and extension pair with code 2", async () => {
+    const dir = await makeDir();
+    const configPath = join(dir, "cli.json");
+
+    await writeFile(join(dir, "handlers.ts"), "export function run(): void {}\n", "utf8");
+    await writeFile(
+      configPath,
+      jsonConfig(
+        `"go": { "description": "Go", "handler": "./handlers.ts#run" }`,
+        `{ "output": "./dist/cli.mjs", "format": "cjs" }`,
       ),
       "utf8",
     );
 
     const result = build(configPath, dir);
     expect(result.code).toBe(2);
-    expect(result.stderr).toContain('only "esm" is implemented');
+    expect(result.stderr).toContain('cjs bundle output cannot use the ".mjs" extension');
   });
 
   test("requires --config", async () => {

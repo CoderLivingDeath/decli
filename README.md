@@ -22,7 +22,7 @@
 - Workflow engine: последовательные шаги из команд конфигов, сохранение состояния после каждого шага и resume после прерывания.
 - CLI-валидатор конфигов и хранилищ.
 - Registry на PostgreSQL с публикацией, поиском, токенами и скачиванием пакетов.
-- Клиентские команды `pack`, `publish`, `login`, `search`, `install`, `list`, `uninstall`, `run`, `ui`.
+- Клиентские команды `pack`, `publish`, `login`, `search`, `install`, `update`, `list`, `uninstall`, `run`, `ui`.
 - Server Web UI: каталог, публикация, видимость пакетов и скрытие версий.
 - Bun workspaces: `packages/schema`, `packages/core`, `apps/client`, `apps/registry`.
 
@@ -111,6 +111,7 @@ decli login http://127.0.0.1:8080 --token "$DECLI_ADMIN_TOKEN"
 decli publish ./dist/infra-1.0.0.tar.gz
 decli search infra
 decli install infra@1.0.0
+decli update infra
 decli run infra status
 decli ui --port 7373
 ```
@@ -163,7 +164,7 @@ bun apps/client/src/bin/decli.ts workflow resume ./workflow.json [--run <id>]
 - [Архитектурные решения](./docs/adr/README.md) — ADR по форматам, ревизиям, протоколу и UI.
 - [Развёртывание registry](./deploy/README.md) — Docker Compose, smoke, обновление и откат.
 - [Server Web UI и API registry](./apps/registry/README.md) — `/ui`, `/v1`, токены и миграции.
-- [Клиент registry](./docs/registry-client.md) — `pack`, `publish`, `login`, `search`, `install`, `run`.
+- [Клиент registry](./docs/registry-client.md) — `pack`, `publish`, `login`, `search`, `install`, `update`, `run`.
 - [Нормативная спецификация](./spec/spec.md) — формат `specVersion: 1`.
 - [JSON Schema](./spec/schema.json) — схема уже раскрытого конфига.
 - [Архитектурные заметки](./docs/architecture.md) — план/устройство runtime.

@@ -55,6 +55,8 @@ decli spec/example.json build ./manifest.json --out ./dist
 | `decli search <query> [--json] [--registry <url>]` | Поиск пакетов |
 | `decli publish <archive> [--registry <url>] [--token <token>]` | Опубликовать пакет |
 | `decli install <archive\|name[@version]> [--registry <url>]` | Установить пакет |
+| `decli update <name[@version]> [--channel stable\|beta] [--registry <url>]` | Обновить установленный пакет |
+| `decli update --all [--channel stable\|beta] [--registry <url>]` | Обновить все установленные пакеты |
 | `decli list` | Показать установленные пакеты |
 | `decli uninstall <name[@version]>` | Удалить установленный пакет |
 | `decli run <name[@version]> <command> [args...]` | Запустить команду установленного пакета |
@@ -67,8 +69,10 @@ decli spec/example.json build ./manifest.json --out ./dist
 - `decli pack` без `--key` берёт `DECLI_SIGNING_KEY`.
 - `--include` можно повторять.
 - `decli install name` ставит `latest` — старшую стабильную видимую версию.
+- `decli update <name>@beta` и `decli update --all --channel beta` разрешают `beta` в старшую версию канала, включая prerelease. Точная ссылка `name@version` каналы не использует.
+- Повторный `decli update` той же версии печатает `is up to date` и не меняет store; при ошибке скачивания или проверки рабочая версия остаётся установленной.
 - Registry выбирается так: `--registry` → `DECLI_REGISTRY` → `http://127.0.0.1:8080`.
-- Если токен сохранён через `decli login`, `search` и `install` отправляют его автоматически. Это нужно для internal-пакетов.
+- Если токен сохранён через `decli login`, `search`, `install` и `update` отправляют его автоматически. Это нужно для internal-пакетов.
 - `decli ui` слушает только loopback: `127.0.0.1` (по умолчанию), `localhost` или `::1`; другой host — usage error с кодом `2`. Порт по умолчанию `7373`.
 - UI-сборка берётся из `--ui-source` / `DECLI_UI_SOURCE` или из проверенного кеша `DECLI_HOME/ui`. Вне loopback источник обязан использовать `https:`.
 - HTML содержит одноразовый `<meta name="decli-session">`; токен требуется в заголовке `X-Decli-Session` на каждом `/api/v1`-запросе и не пишется в логи или файлы.

@@ -1,3 +1,4 @@
+import { channelOf } from "./catalog";
 import type { RegistryConfig } from "./config";
 import type { Database } from "./db";
 import { HttpError, isUniqueViolation } from "./errors";
@@ -33,11 +34,12 @@ export async function publishPackage(
       `;
       await tx`
         INSERT INTO versions (
-          package_name, version, digest, revision, manifest, archive_path, signatures
+          package_name, version, channel, digest, revision, manifest, archive_path, signatures
         )
         VALUES (
           ${verified.manifest.name},
           ${verified.manifest.version},
+          ${channelOf(verified.manifest.version)},
           ${verified.digest},
           ${verified.revision},
           CAST(${JSON.stringify(verified.manifest)} AS jsonb),

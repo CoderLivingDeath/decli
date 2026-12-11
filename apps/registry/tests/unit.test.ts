@@ -1,9 +1,27 @@
 import { describe, expect, test } from "bun:test";
+import { channelOf, highestVersion } from "../src/catalog";
 import { manifestDigest, sha256Hex } from "../src/crypto";
 import { hashToken, normalizeGroupName, normalizePermissions } from "../src/auth";
 import { parseManifest, verifyPackage } from "../src/package";
 import type { PackageManifest } from "../src/package";
 import { createSignedPackage } from "./fixtures";
+
+describe("release channels", () => {
+  test("derives channels from versions and resolves each channel", () => {
+    expect(channelOf("1.2.0")).toBe("stable");
+    expect(channelOf("2.0.0-beta.1")).toBe("beta");
+    expect(channelOf("1.2.0+build-1")).toBe("stable");
+
+    const versions = [
+      { version: "1.1.0", channel: "stable" as const },
+      { version: "1.2.0", channel: "stable" as const },
+      { version: "2.0.0-beta.1", channel: "beta" as const },
+    ];
+    expect(highestVersion(versions, "stable")).toBe("1.2.0");
+    expect(highestVersion(versions, "beta")).toBe("2.0.0-beta.1");
+    expect(highestVersion(versions)).toBe("1.2.0");
+  });
+});
 
 describe("canonical manifest digest", () => {
   test("ignores key order, signatures and revision", () => {

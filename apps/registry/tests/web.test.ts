@@ -12,6 +12,7 @@ import {
 
 const signedVersion = {
   version: "1.2.0",
+  channel: "stable" as const,
   digest: "a".repeat(64),
   revision: "b".repeat(64),
   publishedAt: "2026-12-05T10:00:00.000Z",
@@ -22,6 +23,7 @@ const signedVersion = {
 
 const unsignedVersion = {
   version: "1.1.0",
+  channel: "stable" as const,
   digest: "c".repeat(64),
   revision: "d".repeat(64),
   publishedAt: "2026-12-04T10:00:00.000Z",
@@ -51,6 +53,7 @@ describe("web rendering", () => {
           name: "infra",
           description: "Infrastructure helpers",
           latestVersion: "1.2.0",
+          latestBeta: "2.0.0-beta.1",
           visibility: "internal",
         },
       ],

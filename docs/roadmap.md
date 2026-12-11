@@ -82,13 +82,12 @@ flowchart LR
 - Манифест пакета, digest `sha256`, подпись Ed25519.
 - Кэш и content-addressed хранилище на клиенте.
 - One-command Docker deployment registry backend: PostgreSQL, миграции, healthchecks, smoke.
-- CLI-клиент: `pack`, `publish`, `login`, `search`, `install`, `list`, `uninstall`, `run`.
+- CLI-клиент: `pack`, `publish`, `login`, `search`, `install`, `update`, `list`, `uninstall`, `run`.
+- Каналы релизов `stable`/`beta` и обновление установленных пакетов.
 
 **Отложено:**
 
 - OIDC/SSO — после MVP этапа 02.
-- Обновление установленных пакетов — после MVP этапа 02.
-- Каналы релизов (`stable`, `beta`, …) — после MVP этапа 02.
 - RBAC-группы — после MVP этапа 02, до серверного UI этапа 03.
 - UI аудита — этап 03, после MVP.
 - Каналы обновления и политики автообновления — после MVP этапа 02.
@@ -243,6 +242,7 @@ flowchart LR
 | 02 | `add-registry-docker-deployment` | `deployment/registry-stack` | архив |
 | 02 | `add-registry-client` | `distribution/client`, `distribution/package-format`, `distribution/install`, `registry/catalog` | архив |
 | 02 | `add-workspace-layout` | без новых способностей (механический перенос) | архив |
+| 02 | `add-package-update` | `distribution/client`, `registry/catalog` | план |
 | 03 | `add-client-web-ui` | `web/client-ui`, `web/forms` | архив |
 | 03 | `add-server-web-ui` | `web/server-ui`, `web/package-admin` | архив |
 | 04 | `add-streaming-protocol` | `streaming/events`, `streaming/assembler`, `streaming/revisions` | архив |

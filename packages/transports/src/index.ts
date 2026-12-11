@@ -1,3 +1,4 @@
+export { assertCodecAnnounced } from "./announcement";
 export {
   StdioTransport,
   runStreamSession,
@@ -7,9 +8,19 @@ export {
 export {
   HTTP_STREAM_PATH,
   handleStreamRequest,
+  type HttpStreamEncoding,
   type HttpStreamOptions,
   type HttpStreamSession,
 } from "./http";
+export {
+  CBOR_SEQ_MEDIA_TYPE,
+  NDJSON_MEDIA_TYPE,
+  YAML_MEDIA_TYPE,
+  acceptRanges,
+  codecFromAccept,
+  codecFromContentType,
+  mediaType,
+} from "./media";
 export { SSE_EVENT, SSE_MEDIA_TYPE, encodeSseEvent } from "./sse";
 export {
   STREAM_SUBPROTOCOL,

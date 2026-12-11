@@ -1,4 +1,5 @@
 import type { StreamEvent } from "@decli/protocol";
+import { CodecError } from "./errors";
 
 /** Код ошибки кодека, переносимый в `stream.error`. */
 export type CborErrorCode =
@@ -17,7 +18,7 @@ export const MAX_CBOR_ITEM_BYTES = 1024 * 1024;
 const MAX_CBOR_DEPTH = 256;
 
 /** Ошибка разбора CBOR: 1-based индекс элемента и 0-based смещение начала. */
-export class CborDecodeError extends Error {
+export class CborDecodeError extends CodecError {
   readonly code: CborErrorCode;
   readonly item: number;
   readonly offset: number;
@@ -41,7 +42,7 @@ export class CborDecodeError extends Error {
 }
 
 /** Ошибка кодирования значения вне принятой JSON-модели данных. */
-export class CborEncodeError extends Error {
+export class CborEncodeError extends CodecError {
   readonly code = "codec_unsupported_item" as const;
 
   constructor(message: string) {

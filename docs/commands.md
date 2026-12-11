@@ -155,10 +155,68 @@ Streaming не добавляет CLI-команду и не меняет кон
 
 | Пакет | Что даёт |
 |---|---|
-| `@decli/protocol` | `StreamEvent`, `StreamHello`, `parseStreamHello`, `StreamSession`, `ReplayGuard`, `ProtocolError` |
-| `@decli/codecs` | `JsonlDecoder` и `encodeJsonl` |
-| `@decli/transports` | `StdioTransport`, `handleStreamRequest`, `handleWebSocketRequest` и `streamWebSocketHandler` |
+| `@decli/protocol` | `StreamEvent`, `StreamHello`, `parseStreamHello`, `StreamSession`, `ReplayGuard`, `ProtocolError`, capabilities `codec.cbor`/`codec.yaml` |
+| `@decli/codecs` | общая граница `encodeEvent`/`decodeStream`/`createCodec`, JSONL, CBOR и YAML кодеки, `CodecError` |
+| `@decli/transports` | `StdioTransport`, `runStreamSession`, `handleStreamRequest`, `handleWebSocketRequest` и `streamWebSocketHandler` |
 | `@decli/streaming` | `Assembler`, `CommandRegistry`, `RevisionStore`, `DependencyGraph` |
+
+Событие остаётся одним и тем же конвертом независимо от кодека и транспорта. Кодек кодирует и разбирает события, но не добавляет, не переименовывает и не переосмысливает поля конверта.
+
+### Выбор кодека
+
+Кодеки взаимозаменяемы: `"jsonl" | "cbor" | "yaml"`. JSONL — значение по умолчанию и единственный кодек, который не требует отдельного объявления.
+
+```ts
+import { createCodec, decodeStream, encodeEvent } from "@decli/codecs";
+
+const bytes = encodeEvent(event);                 // JSONL, как в stage 04
+const cbor = encodeEvent(event, { codec: "cbor" });
+const codec = createCodec("yaml");                // encode(event) и decode(chunks)
+```
+
+- `encode(event) => Uint8Array` возвращает байты; JSONL-строку по-прежнему даёт `encodeJsonl`.
+- `decode(chunks) => events` инкрементален и выдаёт только целые события.
+- Ошибка любого кодека — `CodecError` с стабильным `code` и позицией: строка, элемент или документ. После ошибки кодек терминален, следующие события не применяются.
+- Селектор никогда не угадывается по байтам: HTTP берёт его из `content-type`/`accept`, stdio — из опции `codec`, WebSocket — из тех же заголовков upgrade-запроса.
+
+### Capabilities
+
+- `codec.cbor` и `codec.yaml` — имена возможностей из handshake. Они сохраняются в `StreamSession.capabilities` и попадают в `stream.ready`.
+- JSONL не требует capability.
+- Незнакомые capabilities игнорируются и не открывают типы событий.
+- Потребитель не применяет CBOR или YAML, если `stream.hello` не объявил соответствующий `codec.*`: поток отклоняется с `codec_not_announced` до первого применённого события.
+
+### Content types и Accept
+
+| Направление | Заголовок | Кодек |
+|---|---|---|
+| Запрос | `content-type: application/x-ndjson` | JSONL |
+| Запрос | `content-type: application/cbor-seq` | CBOR sequence |
+| Запрос | `content-type: application/yaml` | YAML documents |
+| Ответ | `accept: application/x-ndjson`, пусто, `application/*`, `*/*` | NDJSON |
+| Ответ | `accept: application/cbor-seq` | CBOR sequence |
+| Ответ | `accept: application/yaml` | YAML documents |
+| Ответ | `accept: text/event-stream` | SSE (JSON-записи) |
+
+- Чужой `content-type` — `415` до чтения тела.
+- `accept`, который не допускает ни SSE, ни один из кодеков, — `406` до чтения тела.
+- `stream.ready` — первое событие результата, `stream.summary` — последнее при любом кодеке.
+
+### CBOR profile
+
+- RFC 8949 sequence: одно событие — ровно один data item, без внешнего массива, тега или префикса длины.
+- Encoder пишет только definite-length items, shortest-form integers и lengths, UTF-8 text keys и finite binary64 для нецелых чисел.
+- Принимается только JSON data model: `null`, booleans, safe integers, finite numbers, UTF-8 strings, arrays и maps со строковыми ключами.
+- Отклоняются теги, indefinite-length items, byte strings, bignums, другие simple values, `NaN`/`Infinity` и нестроковые ключи.
+- Один item ограничен 1 MiB; ошибки — `codec_malformed_item`, `codec_truncated_item`, `codec_unsupported_item`, `codec_item_too_long` с 1-based item index и 0-based offset.
+
+### YAML profile
+
+- Одно событие — один YAML-документ; encoder пишет `---` перед каждым документом и не пишет `...`.
+- Используется core schema и только JSON-совместимые значения: strings, booleans, null, finite numbers, arrays и mappings со строковыми ключами.
+- Отклоняются custom tags, anchors, aliases, merge keys, duplicate keys и не-JSON-конструкции (timestamp, binary, set, ordered map, complex key). Application objects не конструируются.
+- Timestamp-подобная строка должна быть в кавычках; encoder сам кавычит такие строки.
+- Один документ ограничен 1 MiB; ошибки — `codec_malformed_document`, `codec_unsupported_construct`, `codec_duplicate_key`, `codec_document_too_long` с 1-based document index.
 
 ### stdio
 
@@ -167,10 +225,10 @@ import { Assembler } from "@decli/streaming";
 import { StdioTransport } from "@decli/transports";
 
 const assembler = new Assembler();
-const transport = new StdioTransport();
+const transport = new StdioTransport({ codec: "jsonl" }); // JSONL по умолчанию
 
-await transport.read(async (value, line) => {
-  for (const result of (await assembler.accept(value, { position: line })).results) {
+await transport.read(async (value, position) => {
+  for (const result of (await assembler.accept(value, { position })).results) {
     await transport.write(result);
   }
 });
@@ -182,7 +240,7 @@ for (const result of assembler.finish().results) {
 process.exitCode = assembler.exitCode;
 ```
 
-Одна сессия на процесс: stdin — события производителя, stdout — только JSONL-результаты, stderr — диагностика. Конец stdin завершает поток.
+Одна сессия на процесс: stdin — события производителя, stdout — только события выбранного кодека, stderr — диагностика. Конец stdin завершает поток. `runStreamSession({ codec })` делает то же с обработкой `CodecError` и кодами выхода.
 
 ### HTTP
 
@@ -195,8 +253,8 @@ const assembler = new Assembler();
 const server = Bun.serve({
   fetch: (request) =>
     handleStreamRequest(request, {
-      async onEvent(value, line, session) {
-        for (const result of (await assembler.accept(value, { position: line })).results) {
+      async onEvent(value, position, session) {
+        for (const result of (await assembler.accept(value, { position })).results) {
           await session.write(result);
         }
       },
@@ -209,13 +267,11 @@ const server = Bun.serve({
 });
 ```
 
-Ошибку разбора JSONL транспорт отдаёт в `onError`; хост сам формирует по ней `stream.error`.
+Ошибку чтения или разбора транспорт отдаёт в `onError`; хост сам формирует по ней `stream.error`. Контракт запроса:
 
-Контракт запроса:
-
-- `POST /v1/streams` и `Content-Type: application/x-ndjson`.
-- Режим один — `one-way` (заголовок `X-Decli-Stream-Mode` можно не передавать); `duplex` отклоняется.
-- До чтения тела: `404` неизвестный путь, `405` не POST, `415` чужой content type, `400` неподдерживаемый режим или пустое тело. Это JSON-ответы `{ code, message }`.
+- `POST /v1/streams`, режим `one-way` (заголовок `X-Decli-Stream-Mode` можно не передавать); `duplex` отклоняется.
+- До чтения тела: `404` неизвестный путь, `405` не POST, `415` чужой `content-type`, `400` неподдерживаемый режим или пустое тело, `406` неприемлемый `accept`. Это JSON-ответы `{ code, message }`.
+- Тело запроса и тело ответа выбираются независимо: например, CBOR-запрос может получить NDJSON-ответ.
 - После старта потока ошибки протокола и сборки идут в теле как `stream.error`, последним событием всегда приходит `stream.summary`.
 
 ### SSE
@@ -229,9 +285,10 @@ data: {"seq":1,"type":"stream.ready","id":"stream.ready-1","payload":{...}}
 ```
 
 - `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-store`.
+- SSE всегда переносит JSON-записи, независимо от кодека тела запроса.
 - `stream.ready` — первая запись, `stream.summary` — последняя; после неё ответ закрывается.
 - `id:` и `retry:` не отправляются. Реконнект и resume в MVP не поддержаны; клиент повторяет сессию целиком.
-- `Accept`, который не допускает ни SSE, ни NDJSON, отклоняется с `406` до чтения тела.
+- `Accept`, который не допускает ни SSE, ни один из кодеков, отклоняется с `406` до чтения тела.
 
 ```ts
 const response = await fetch("http://127.0.0.1:8080/v1/streams", {
@@ -245,13 +302,14 @@ const response = await fetch("http://127.0.0.1:8080/v1/streams", {
 
 Одна сессия на соединение: `GET /v1/streams/ws` с сабпротоколом `decli.stream.v1`.
 
-- Клиент отправляет один текстовый кадр на событие производителя.
+- Кодек производителя выбирается `content-type` upgrade-запроса, кодек результатов — `accept`. Без заголовков обе стороны работают в JSONL.
+- JSONL: один текстовый кадр — одна JSON-строка события; binary-кадр — `stream.error` `codec_unsupported_construct`, затем `stream.summary` и закрытие `1003`.
+- CBOR: один бинарный кадр — один item; YAML: один текстовый кадр — один документ.
 - Пустой текстовый кадр завершает события производителя (у WebSocket нет half-close).
-- Сервер отправляет один текстовый кадр на результат и закрывает соединение кодом `1000` после `stream.summary`.
-- Бинарный кадр — `stream.error` с `codec_unsupported_construct`, затем `stream.summary` и закрытие `1003`.
-- Неразобранный кадр — `stream.error` с кодом кодека, затем `stream.summary` и закрытие `1002`.
-- Переполнение буфера отправки закрывает сессию кодом `1011`; события не теряются молча.
-- Нет сабпротокола или он другой — HTTP `400` до upgrade. Реконнект, resume, мультиплексирование и вторая сессия на соединении не поддержаны.
+- Сервер отправляет по одному кадру на результат и закрывает соединение кодом `1000` после `stream.summary`.
+- Неразобранный или oversized кадр — `stream.error` с кодом кодека, затем `stream.summary` и закрытие `1002`.
+- Неподдерживаемый `content-type` — HTTP `415`, неподдерживаемый `accept` — `406`, нет сабпротокола или он другой — `400` до upgrade.
+- Переполнение буфера отправки закрывает сессию кодом `1011`; события не теряются молча. Реконнект, resume, мультиплексирование и вторая сессия на соединении не поддержаны.
 
 ```ts
 const callbacks = {
@@ -265,9 +323,26 @@ const server = Bun.serve({
 });
 ```
 
+### Пределы и ошибки
+
+| Предел | Значение |
+|---|---|
+| Одна JSONL-строка | 1 MiB |
+| Один CBOR item | 1 MiB |
+| Один YAML-документ | 1 MiB |
+| Один WebSocket-кадр | 1 MiB (payload limit Bun — 2 MiB) |
+| XML-документ `.decli.xml` | 8 MiB |
+| Одно CDATA-тело XML | 1 MiB |
+
+Кодековые ошибки не меняют смысл конверта: транспорт переносит их в `stream.error` и завершает сессию. Коды: `codec_malformed_line`, `line_too_long`, `codec_malformed_item`, `codec_truncated_item`, `codec_unsupported_item`, `codec_item_too_long`, `codec_malformed_document`, `codec_unsupported_construct`, `codec_duplicate_key`, `codec_document_too_long`, `codec_not_announced`.
+
 `Assembler` применяет события транзакционно и публикует команду только после `command.commit`. Для help хост берёт `assembler.toCliConfig()`, для запуска — `pinRevision(commandId, "latest")` (или явный `sha256:...`), который проверяет digest и, при политике `require`, подпись.
 
 Успешный поток завершается кодом `0`, отклонение протокола, сборки или проверки — `2`; `1` остаётся за ошибкой хоста или обработчика.
+
+### Offline guarantee
+
+Кодеки работают только с байтовыми буферами: тесты `tests/codecs` не открывают сокетов, не обращаются к registry, базе данных или сети. Параллельные потоки и loopback-серверы допускаются только в транспортных тестах на `127.0.0.1`. CBOR и YAML не загружают внешние схемы и не выполняют конструкторы из входных данных.
 
 ## Локальный клиентский интерфейс
 

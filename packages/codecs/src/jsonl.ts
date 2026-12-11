@@ -1,4 +1,5 @@
 import type { StreamEvent } from "@decli/protocol";
+import { CodecError } from "./errors";
 
 /** Код ошибки кодека, переносимый в `stream.error`. */
 export type JsonlErrorCode = "codec_malformed_line" | "line_too_long";
@@ -7,7 +8,7 @@ export type JsonlErrorCode = "codec_malformed_line" | "line_too_long";
 export const MAX_JSONL_LINE_BYTES = 1024 * 1024;
 
 /** Ошибка разбора JSONL-строки; номер строки считается с единицы. */
-export class JsonlDecodeError extends Error {
+export class JsonlDecodeError extends CodecError {
   readonly code: JsonlErrorCode;
   readonly line: number;
 

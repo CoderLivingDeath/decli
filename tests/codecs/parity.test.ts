@@ -109,4 +109,31 @@ describe("codec parity", () => {
       { code: "unknown_event_type", applied: 1 },
     ]);
   });
+
+  test("bad digest produces the same assembler outcome", async () => {
+    const events = streamEvents()
+      .slice(0, 8)
+      .map((event) =>
+        event.type === "command.commit"
+          ? {
+              ...event,
+              payload: {
+                ...(event.payload as Record<string, unknown>),
+                digest: `sha256:${"0".repeat(64)}`,
+              },
+            }
+          : event,
+      );
+    const outcomes = [];
+
+    for (const codec of CODECS) {
+      outcomes.push(await assemble(await codec.decode(codec.encode(events))));
+    }
+
+    expect(outcomes).toEqual([
+      { code: "revision_digest_mismatch", applied: 7 },
+      { code: "revision_digest_mismatch", applied: 7 },
+      { code: "revision_digest_mismatch", applied: 7 },
+    ]);
+  });
 });

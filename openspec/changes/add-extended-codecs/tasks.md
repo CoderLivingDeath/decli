@@ -32,11 +32,11 @@
 
 ## 5. Parity, errors, documentation and validation
 
-- [ ] 5.1 Add one shared event fixture (handshake, CLI and command creation, script chunks, seal, bind, commit, summary) and assert JSONL, CBOR and YAML decode to deeply equal events with one event per item or document.
-- [ ] 5.2 Assert validation parity: an injected sequence gap, duplicate event id and unknown event type fail with the same assembler code and applied-event count for all three codecs.
-- [ ] 5.3 Deliver one fixture over stdio, HTTP, SSE and WebSocket and assert identical committed commands, revision digests and terminal summary.
+- [x] 5.1 Add one shared event fixture (handshake, CLI and command creation, script chunks, seal, bind, commit, summary) and assert JSONL, CBOR and YAML decode to deeply equal events with one event per item or document.
+- [x] 5.2 Assert validation parity: an injected sequence gap, duplicate event id and unknown event type fail with the same assembler code and applied-event count for all three codecs.
+- [x] 5.3 Deliver one fixture over stdio, HTTP, SSE and WebSocket and assert identical committed commands, revision digests and terminal summary.
 - [ ] 5.4 Add malformed-input fixtures for every codec, XML loader and transport rejection path listed in the design error table, and assert the stable code, position, exit code or HTTP status.
-- [ ] 5.5 Keep codec tests offline: they consume byte buffers and open no socket; only transport tests may bind an in-process loopback server on `127.0.0.1`.
+- [x] 5.5 Keep codec tests offline: they consume byte buffers and open no socket; only transport tests may bind an in-process loopback server on `127.0.0.1`.
 - [ ] 5.6 Document codec selection, content types, capabilities, CBOR and YAML profiles, the XML grammar and `script:<id>#<export>` references, SSE and WebSocket framing, limits and the offline guarantee; keep `docs/commands.md` current.
 - [ ] 5.7 Run `bun x tsc --noEmit`, `bun test tests` and `openspec validate --all --strict`; verify the stage-04 and stage-05 regression tests still pass and the JSONL default is unchanged.
 - [ ] 5.8 Scope guard: add no new dependency, no additional configuration format, no execution policy and no sandbox; untrusted-code isolation stays in the separate `add-execution-sandbox` task, and no code outside the listed packages, tests and docs changes.

@@ -22,10 +22,12 @@ import {
   storedToken,
 } from "./home";
 import {
+  compareVersions,
   download,
   getVersion,
   publish,
   search,
+  type ReleaseChannel,
 } from "./registry-client";
 import {
   importTrustedKeys,
@@ -66,6 +68,7 @@ export const PLATFORM_VERBS = new Set([
   "logout",
   "search",
   "install",
+  "update",
   "list",
   "uninstall",
   "run",
@@ -150,11 +153,11 @@ async function publishCommand(argv: readonly string[], options: Required<Platfor
   return 0;
 }
 
-async function installFromBytes(
+async function installVerified(
   options: Required<PlatformOptions>,
   bytes: Uint8Array,
   expectedDigest?: string,
-): Promise<number> {
+): Promise<InstallRecord> {
   const trustedKeys = importTrustedKeys(options.env.DECLI_TRUSTED_KEYS);
   const verified = await verifyArchive(bytes, trustedKeys);
   if (expectedDigest !== undefined && verified.digest !== expectedDigest) {
@@ -166,12 +169,20 @@ async function installFromBytes(
   const home = decliHome(options.env);
   const db = openStore(home);
   try {
-    const record = await installArchive(db, home, verified);
-    options.stdout.write(`installed ${record.name}@${record.version} ${record.digest}\n`);
-    return 0;
+    return await installArchive(db, home, verified);
   } finally {
     closeStore(db);
   }
+}
+
+async function installFromBytes(
+  options: Required<PlatformOptions>,
+  bytes: Uint8Array,
+  expectedDigest?: string,
+): Promise<number> {
+  const record = await installVerified(options, bytes, expectedDigest);
+  options.stdout.write(`installed ${record.name}@${record.version} ${record.digest}\n`);
+  return 0;
 }
 
 async function installCommand(argv: readonly string[], options: Required<PlatformOptions>): Promise<number> {
@@ -204,6 +215,128 @@ async function installCommand(argv: readonly string[], options: Required<Platfor
     );
   }
   return installFromBytes(options, downloaded.bytes, metadata.digest);
+}
+
+const UPDATE_USAGE = `usage: decli update <name[@version]> [--channel stable|beta] [--registry <url>]
+       decli update --all [--channel stable|beta] [--registry <url>]`;
+
+function splitReference(reference: string): { name: string; version?: string } {
+  const at = reference.lastIndexOf("@");
+  return at > 0
+    ? { name: reference.slice(0, at), version: reference.slice(at + 1) }
+    : { name: reference };
+}
+
+function channelFlag(value: string | undefined): ReleaseChannel {
+  if (value === undefined) {
+    return "stable";
+  }
+  if (value === "stable" || value === "beta") {
+    return value;
+  }
+  throw new UsageError(`unknown channel '${value}'\n${UPDATE_USAGE}`);
+}
+
+async function updatePackage(
+  name: string,
+  version: string,
+  options: Required<PlatformOptions>,
+  registry: string,
+  token: string | undefined,
+): Promise<void> {
+  const home = decliHome(options.env);
+  const db = openStore(home);
+  let installed: InstallRecord[];
+  let current: InstallRecord | undefined;
+  try {
+    installed = listInstalls(db).filter((record) => record.name === name);
+    // Активна версия, которую выбирает run без версии; для beta-only набора — старшая установленная.
+    current =
+      resolveInstall(db, name) ??
+      installed.sort((left, right) => compareVersions(left.version, right.version)).at(-1);
+  } finally {
+    closeStore(db);
+  }
+
+  if (current === undefined) {
+    throw new PlatformError(`package ${name} is not installed; run decli install ${name}`);
+  }
+
+  const metadata = await getVersion(registry, name, version, token);
+  const target = installed.find((record) => record.version === metadata.version);
+  if (
+    target !== undefined &&
+    target.digest === metadata.digest &&
+    compareVersions(metadata.version, current.version) >= 0
+  ) {
+    options.stdout.write(`${name}@${metadata.version} is up to date ${metadata.digest}\n`);
+    return;
+  }
+  if (compareVersions(metadata.version, current.version) < 0) {
+    throw new PlatformError(
+      `cannot update ${name} from ${current.version} to ${metadata.version}: downgrades are not supported`,
+    );
+  }
+
+  const downloaded = await download(registry, name, metadata.version, token);
+  if (downloaded.digest !== metadata.digest) {
+    throw new PlatformError(
+      `download digest ${downloaded.digest} does not match registry metadata ${metadata.digest}`,
+    );
+  }
+  const record = await installVerified(options, downloaded.bytes, metadata.digest);
+  options.stdout.write(
+    `updated ${name} ${current.version} -> ${record.version} ${record.digest}\n`,
+  );
+}
+
+async function updateCommand(argv: readonly string[], options: Required<PlatformOptions>): Promise<number> {
+  const args = parseArgs(argv, { booleans: ["all"] });
+  const all = boolFlag(args, "all");
+  const reference = args.positionals[0];
+
+  if ((all && reference !== undefined) || (!all && reference === undefined)) {
+    throw new UsageError(UPDATE_USAGE);
+  }
+  if (args.positionals.length > 1) {
+    throw new UsageError(`unexpected argument '${args.positionals[1]}'\n${UPDATE_USAGE}`);
+  }
+
+  const channel = channelFlag(stringFlag(args, "channel"));
+  const registry = registryFor(options.env, stringFlag(args, "registry"));
+  const token = await storedToken(decliHome(options.env), registry);
+
+  if (all) {
+    const db = openStore(decliHome(options.env));
+    let names: string[];
+    try {
+      names = [...new Set(listInstalls(db).map((record) => record.name))];
+    } finally {
+      closeStore(db);
+    }
+    if (names.length === 0) {
+      options.stdout.write("no packages installed\n");
+      return 0;
+    }
+
+    let failed = false;
+    for (const name of names) {
+      try {
+        await updatePackage(name, channel, options, registry, token);
+      } catch (error) {
+        failed = true;
+        options.stderr.write(`error: ${messageOf(error)}\n`);
+      }
+    }
+    return failed ? 1 : 0;
+  }
+
+  if (reference === undefined) {
+    throw new UsageError(UPDATE_USAGE);
+  }
+  const { name, version } = splitReference(reference);
+  await updatePackage(name, version ?? channel, options, registry, token);
+  return 0;
 }
 
 async function listCommand(_argv: readonly string[], options: Required<PlatformOptions>): Promise<number> {
@@ -486,6 +619,8 @@ export async function runPlatformCommand(
         return await publishCommand(argv, resolved);
       case "install":
         return await installCommand(argv, resolved);
+      case "update":
+        return await updateCommand(argv, resolved);
       case "list":
         return await listCommand(argv, resolved);
       case "uninstall":

@@ -1,13 +1,17 @@
 import { PlatformError } from "./errors";
 
+export type ReleaseChannel = "stable" | "beta";
+
 export interface RegistryPackageSummary {
   name: string;
   description: string;
   latestVersion: string | null;
+  latestBeta?: string | null;
 }
 
 export interface RegistryVersionSummary {
   version: string;
+  channel?: ReleaseChannel;
   digest: string;
   revision: string;
   publishedAt: string;
@@ -28,12 +32,25 @@ export interface PublishedResult {
 }
 
 export function isPrerelease(version: string): boolean {
-  return version.includes("-");
+  // Build metadata после "+" не делает версию prerelease.
+  return version.split("+")[0]!.includes("-");
+}
+
+function coreParts(version: string): string[] {
+  const withoutBuild = version.split("+")[0]!;
+  const dash = withoutBuild.indexOf("-");
+  return (dash === -1 ? withoutBuild : withoutBuild.slice(0, dash)).split(".");
+}
+
+function prereleaseParts(version: string): string[] {
+  const withoutBuild = version.split("+")[0]!;
+  const dash = withoutBuild.indexOf("-");
+  return dash === -1 ? [] : withoutBuild.slice(dash + 1).split(".");
 }
 
 export function compareVersions(left: string, right: string): number {
-  const leftParts = left.split("+")[0]!.split(".");
-  const rightParts = right.split("+")[0]!.split(".");
+  const leftParts = coreParts(left);
+  const rightParts = coreParts(right);
   for (let index = 0; index < 3; index += 1) {
     const leftValue = Number(leftParts[index] ?? "0");
     const rightValue = Number(rightParts[index] ?? "0");
@@ -41,6 +58,42 @@ export function compareVersions(left: string, right: string): number {
       return leftValue - rightValue;
     }
   }
+
+  const leftPre = prereleaseParts(left);
+  const rightPre = prereleaseParts(right);
+  // Версия без prerelease старше той же версии с prerelease.
+  if (leftPre.length === 0 || rightPre.length === 0) {
+    return rightPre.length - leftPre.length;
+  }
+
+  for (let index = 0; index < Math.max(leftPre.length, rightPre.length); index += 1) {
+    const leftPart = leftPre[index];
+    const rightPart = rightPre[index];
+    if (leftPart === undefined) {
+      return -1;
+    }
+    if (rightPart === undefined) {
+      return 1;
+    }
+    const leftNumeric = /^\d+$/.test(leftPart);
+    const rightNumeric = /^\d+$/.test(rightPart);
+    if (leftNumeric && rightNumeric) {
+      const difference = Number(leftPart) - Number(rightPart);
+      if (difference !== 0) {
+        return difference;
+      }
+    } else if (leftNumeric) {
+      return -1;
+    } else if (rightNumeric) {
+      return 1;
+    } else {
+      const difference = leftPart.localeCompare(rightPart);
+      if (difference !== 0) {
+        return difference;
+      }
+    }
+  }
+
   return 0;
 }
 
@@ -122,11 +175,19 @@ export async function getVersion(
   version: string,
   token?: string,
 ): Promise<RegistryVersionSummary> {
-  if (version === "latest") {
+  if (version === "latest" || version === "stable" || version === "beta") {
+    const channel: ReleaseChannel = version === "beta" ? "beta" : "stable";
     const details = await getPackage(registry, name, token);
-    const latest = highestVersion(details.versions);
+    // beta is cumulative: stable releases are also eligible on that channel.
+    const candidates =
+      channel === "beta"
+        ? details.versions
+        : details.versions.filter(
+            (entry) => (entry.channel ?? (isPrerelease(entry.version) ? "beta" : "stable")) === "stable",
+          );
+    const latest = highestVersion(candidates, channel === "beta");
     if (latest === undefined) {
-      throw new PlatformError(`package ${name} has no stable versions`);
+      throw new PlatformError(`package ${name} has no ${channel} versions`);
     }
     version = latest;
   }

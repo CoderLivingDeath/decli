@@ -260,6 +260,13 @@ describeDb("registry with PostgreSQL", () => {
     await publishPackage(sql, trusted, prerelease.bytes);
 
     expect((await listPackages(sql, "infra"))[0]?.latestVersion).toBe("1.2.0");
+    expect((await listPackages(sql, "infra"))[0]?.latestBeta).toBe("2.0.0-beta.1");
+    expect(
+      (await getPackage(sql, "infra"))?.versions.find(
+        (entry) => entry.version === "2.0.0-beta.1",
+      )?.channel,
+    ).toBe("beta");
+    expect((await getVersion(sql, "infra", "1.2.0"))?.channel).toBe("stable");
 
     expect(await setVersionHidden(sql, "infra", "1.2.0", true, "1")).toBe(true);
     expect((await listPackages(sql, "infra"))[0]?.latestVersion).toBe("1.1.0");

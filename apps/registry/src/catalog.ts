@@ -1,16 +1,19 @@
 import type { Database } from "./db";
 
 export type PackageVisibility = "public" | "internal";
+export type ReleaseChannel = "stable" | "beta";
 
 export interface PackageSummary {
   name: string;
   description: string;
   latestVersion: string | null;
+  latestBeta: string | null;
   visibility: PackageVisibility;
 }
 
 export interface VersionSummary {
   version: string;
+  channel: ReleaseChannel;
   digest: string;
   revision: string;
   publishedAt: string;
@@ -79,12 +82,36 @@ function visibilityOf(value: unknown): PackageVisibility {
 }
 
 export function isPrerelease(version: string): boolean {
-  return version.includes("-");
+  // Build metadata после "+" не делает версию prerelease.
+  return version.split("+")[0]!.includes("-");
+}
+
+export function channelOf(version: string): ReleaseChannel {
+  return isPrerelease(version) ? "beta" : "stable";
+}
+
+function asChannel(value: unknown, version: string): ReleaseChannel {
+  if (value === "beta" || value === "stable") {
+    return value;
+  }
+  return channelOf(version);
+}
+
+function coreParts(version: string): string[] {
+  const withoutBuild = version.split("+")[0]!;
+  const dash = withoutBuild.indexOf("-");
+  return (dash === -1 ? withoutBuild : withoutBuild.slice(0, dash)).split(".");
+}
+
+function prereleaseParts(version: string): string[] {
+  const withoutBuild = version.split("+")[0]!;
+  const dash = withoutBuild.indexOf("-");
+  return dash === -1 ? [] : withoutBuild.slice(dash + 1).split(".");
 }
 
 export function compareVersions(left: string, right: string): number {
-  const leftParts = left.split("+")[0]!.split(".");
-  const rightParts = right.split("+")[0]!.split(".");
+  const leftParts = coreParts(left);
+  const rightParts = coreParts(right);
   for (let index = 0; index < 3; index += 1) {
     const leftValue = Number(leftParts[index] ?? "0");
     const rightValue = Number(rightParts[index] ?? "0");
@@ -92,12 +119,51 @@ export function compareVersions(left: string, right: string): number {
       return leftValue - rightValue;
     }
   }
+
+  const leftPre = prereleaseParts(left);
+  const rightPre = prereleaseParts(right);
+  // Версия без prerelease старше той же версии с prerelease.
+  if (leftPre.length === 0 || rightPre.length === 0) {
+    return rightPre.length - leftPre.length;
+  }
+
+  for (let index = 0; index < Math.max(leftPre.length, rightPre.length); index += 1) {
+    const leftPart = leftPre[index];
+    const rightPart = rightPre[index];
+    if (leftPart === undefined) {
+      return -1;
+    }
+    if (rightPart === undefined) {
+      return 1;
+    }
+    const leftNumeric = /^\d+$/.test(leftPart);
+    const rightNumeric = /^\d+$/.test(rightPart);
+    if (leftNumeric && rightNumeric) {
+      const difference = Number(leftPart) - Number(rightPart);
+      if (difference !== 0) {
+        return difference;
+      }
+    } else if (leftNumeric) {
+      return -1;
+    } else if (rightNumeric) {
+      return 1;
+    } else {
+      const difference = leftPart.localeCompare(rightPart);
+      if (difference !== 0) {
+        return difference;
+      }
+    }
+  }
+
   return 0;
 }
 
-export function highestStableVersion(versions: readonly { version: string }[]): string | undefined {
+export function highestVersion(
+  versions: readonly { version: string; channel?: ReleaseChannel }[],
+  channel: ReleaseChannel = "stable",
+): string | undefined {
   return versions
-    .filter((entry) => !isPrerelease(entry.version))
+    .filter((entry) => channel === "beta" || (entry.channel ?? channelOf(entry.version)) === "stable")
     .sort((left, right) => compareVersions(left.version, right.version))
     .at(-1)?.version;
 }
@@ -120,7 +186,11 @@ export async function listPackages(
 
   const packages = new Map<
     string,
-    { description: string; visibility: PackageVisibility; versions: { version: string }[] }
+    {
+      description: string;
+      visibility: PackageVisibility;
+      versions: { version: string; channel: ReleaseChannel }[];
+    }
   >();
 
   for (const row of rows as unknown[]) {
@@ -132,7 +202,8 @@ export async function listPackages(
       versions: [],
     };
     if (record.version !== null && record.version !== undefined) {
-      entry.versions.push({ version: asString(record.version) });
+      const version = asString(record.version);
+      entry.versions.push({ version, channel: asChannel(record.channel, version) });
     }
     packages.set(name, entry);
   }
@@ -141,7 +212,8 @@ export async function listPackages(
     .map(([name, entry]) => ({
       name,
       description: entry.description,
-      latestVersion: highestStableVersion(entry.versions) ?? null,
+      latestVersion: highestVersion(entry.versions, "stable") ?? null,
+      latestBeta: highestVersion(entry.versions, "beta") ?? null,
       visibility: entry.visibility,
     }))
     .sort((left, right) => left.name.localeCompare(right.name));
@@ -167,7 +239,7 @@ export async function getPackage(
   }
 
   const versionRows = await sql`
-    SELECT version, digest, revision, published_at, signatures, hidden
+    SELECT version, channel, digest, revision, published_at, signatures, hidden
     FROM versions
     WHERE package_name = ${name} AND (${includeHidden} OR hidden = false)
     ORDER BY published_at DESC
@@ -179,8 +251,10 @@ export async function getPackage(
     visibility: visibilityOf(packageRow.visibility),
     versions: versionRows.map((row: unknown) => {
       const record = row as Record<string, unknown>;
+      const version = asString(record.version);
       return {
-        version: asString(record.version),
+        version,
+        channel: asChannel(record.channel, version),
         digest: asString(record.digest),
         revision: asString(record.revision),
         publishedAt: asIso(record.published_at),
@@ -200,7 +274,7 @@ export async function getVersion(
 ): Promise<VersionSummary | null> {
   const includeInternal = options.includeInternal ?? false;
   const rows = await sql`
-    SELECT v.version, v.digest, v.revision, v.published_at, v.signatures, v.hidden, p.visibility
+    SELECT v.version, v.channel, v.digest, v.revision, v.published_at, v.signatures, v.hidden, p.visibility
     FROM versions v
     JOIN packages p ON p.name = v.package_name
     WHERE v.package_name = ${name}
@@ -214,6 +288,7 @@ export async function getVersion(
   }
   return {
     version: asString(row.version),
+    channel: asChannel(row.channel, asString(row.version)),
     digest: asString(row.digest),
     revision: asString(row.revision),
     publishedAt: asIso(row.published_at),

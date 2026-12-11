@@ -89,8 +89,9 @@ export function jsonError(status: number, code: string, message: string): Respon
   });
 }
 
-export function jsonResponse(value: unknown): Response {
+export function jsonResponse(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(value), {
+    status,
     headers: {
       ...UI_SECURITY_HEADERS,
       "Content-Type": "application/json; charset=utf-8",

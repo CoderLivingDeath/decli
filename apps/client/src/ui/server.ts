@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { PlatformError, UsageError } from "../platform/errors";
 import { UI_API_VERSION, type UiBuild } from "./build-cache";
+import type { UiApi } from "./api";
 import { allowedHosts, checkHost, checkOrigin, isMutatingMethod } from "./guard";
 import { SESSION_HEADER, createSessionToken, tokenMatches } from "./session";
 import {
@@ -44,6 +45,7 @@ export interface UiServerOptions {
   host?: string;
   port?: number;
   token?: string;
+  api?: UiApi;
 }
 
 export interface UiServer {
@@ -58,6 +60,7 @@ export interface UiHandlerOptions {
   token: string;
   indexHtml: string;
   port: () => number;
+  api?: UiApi;
 }
 
 export function createUiHandler(
@@ -85,6 +88,9 @@ export function createUiHandler(
           return jsonError(405, "method_not_allowed", "method not allowed");
         }
         return jsonResponse({ status: "ok", apiVersion: UI_API_VERSION });
+      }
+      if (options.api !== undefined) {
+        return options.api.handle(request, pathname);
       }
       return jsonError(404, "not_found", "unknown API endpoint");
     }
@@ -122,6 +128,17 @@ export async function startUiServer(options: UiServerOptions): Promise<UiServer>
   const state = { port: requestedPort };
 
   let server: ReturnType<typeof Bun.serve>;
+  let stopped = false;
+  const stop = (force = false): void => {
+    if (stopped) {
+      return;
+    }
+    stopped = true;
+    // Дочерние процессы не должны пережить сервер.
+    options.api?.close();
+    server.stop(force);
+  };
+
   try {
     server = Bun.serve({
       hostname: host,
@@ -131,6 +148,7 @@ export async function startUiServer(options: UiServerOptions): Promise<UiServer>
         token,
         indexHtml,
         port: () => state.port,
+        ...(options.api !== undefined ? { api: options.api } : {}),
       }),
     });
   } catch (error) {
@@ -145,7 +163,7 @@ export async function startUiServer(options: UiServerOptions): Promise<UiServer>
     url: `http://${formatHost(host)}:${state.port}`,
     port: state.port,
     token,
-    stop: (force = false) => server.stop(force),
+    stop,
   };
 }
 

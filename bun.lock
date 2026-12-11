@@ -22,6 +22,7 @@
       "dependencies": {
         "@decli/core": "workspace:*",
         "@decli/schema": "workspace:*",
+        "@decli/sdk": "workspace:*",
       },
     },
     "apps/registry": {

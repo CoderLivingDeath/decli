@@ -85,7 +85,19 @@ decli ui --host localhost --port 8080
 decli ui --ui-source https://example.com/decli-ui
 ```
 
-Сервер раздаёт `/` и `/assets/*` из проверенной UI-сборки, отвечает на `GET /api/v1/health` и завершается по `SIGINT`/`SIGTERM` с освобождением порта. Мутирующие запросы требуют точный `Origin`, совпадающий с `Host`; CORS-заголовки не выдаются. Каталог, install и run появятся в следующем этапе.
+Сервер раздаёт `/` и `/assets/*` из проверенной UI-сборки, отвечает на `GET /api/v1/health` и завершается по `SIGINT`/`SIGTERM` с освобождением порта и остановкой дочерних запусков. Мутирующие запросы требуют точный `Origin`, совпадающий с `Host`; CORS-заголовки не выдаются. Токен сессии передаётся в заголовке `X-Decli-Session`.
+
+| Метод и путь | Назначение |
+|---|---|
+| `GET /api/v1/apps?q=` | установленные приложения плюс результаты registry; при недоступном registry — `registry.status: "unavailable"` |
+| `GET /api/v1/apps/{name}` | установленные и доступные версии, непустые команды (hidden скрыты, deprecated помечены) |
+| `GET /api/v1/apps/{name}/commands/{command}` | дескриптор команды из `@decli/sdk`; `runnable: false` и `reason` для неподдерживаемых полей |
+| `POST /api/v1/installs` | установка `{name, version?}` через `decli install`; `400` для плохой ссылки, `502` для сбоя registry |
+| `POST /api/v1/runs` | запуск `{app, version?, command, values}`, ответ `202 {runId}` |
+| `GET /api/v1/runs/{id}` | `status`, `stdout`, `stderr`, `exitCode`, `truncated`, `startedAt`, `finishedAt` |
+| `POST /api/v1/runs/{id}/cancel` | остановка дочернего процесса |
+
+Запуск выполняется дочерним процессом `decli run <name>[@version] <command> ...argv` без shell, поэтому stdout, stderr и exit code совпадают с терминалом. Каждый поток ограничен 1 MiB; при переполнении выставляется `truncated`, процесс не останавливается. Ошибки API возвращаются в конверте `{"error":{"code","message"}}` со статусами `400`, `401`, `403`, `404` и `502`.
 
 ## Registry и Server Web UI
 

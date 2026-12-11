@@ -30,6 +30,7 @@ import {
   resolveInstall,
   verifyInstalledBlob,
 } from "./store";
+import { createUiApi } from "../ui/api";
 import { resolveUiBuild } from "../ui/build-cache";
 import {
   UI_DEFAULT_HOST,
@@ -277,7 +278,12 @@ async function uiCommand(argv: readonly string[], options: Required<PlatformOpti
     env: options.env,
   });
 
-  const server = await startUiServer({ build, host, port });
+  const api = createUiApi({
+    env: options.env,
+    cwd: options.cwd,
+    install: (reference, context) => runPlatformCommand("install", [reference], context),
+  });
+  const server = await startUiServer({ build, host, port, api });
   // Токен намеренно не печатается: только адрес и версия сборки.
   options.stdout.write(`decli ui listening on ${server.url} (UI ${build.manifest.version})\n`);
 

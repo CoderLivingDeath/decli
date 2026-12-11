@@ -326,7 +326,10 @@ describeDb("registry with PostgreSQL", () => {
     }
 
     expect((await handler(new Request("http://registry/v1/tokens"))).status).toBe(401);
-    expect(await listTokens(sql)).toHaveLength(1);
+    expect((await listTokens(sql)).map((token) => token.name).sort()).toEqual([
+      "bootstrap-admin",
+      "reader",
+    ]);
   });
 
   test("issues and revokes tokens in the web UI", async () => {

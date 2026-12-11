@@ -25,10 +25,10 @@
 
 ## 4. SSE and WebSocket bindings
 
-- [ ] 4.1 Add the SSE response binding to `POST /v1/streams` for `accept: text/event-stream`: one `event: decli` record per result event with one JSON `data:` line and a blank line, no `id:`/`retry:`, `content-type: text/event-stream; charset=utf-8`, `cache-control: no-store`, `stream.ready` first, `stream.summary` last, then close; reject an unacceptable `accept` with `406` and an unsupported body codec with `415`.
-- [ ] 4.2 Add the WebSocket binding at `GET /v1/streams/ws` with subprotocol `decli.stream.v1`: one text frame per producer event, one text frame per result event, close `1000` after `stream.summary`, HTTP `400` for a missing or wrong subprotocol before upgrade, and one session per connection with no resume.
-- [ ] 4.3 Reject a binary frame with `stream.error` `codec_unsupported_construct`, `stream.summary` and close `1003`; reject a malformed or oversized frame with the codec error, `stream.summary` and close `1002`; apply no event after the failure.
-- [ ] 4.4 Reuse the stage-04 assembler, result catalogue and `stream.summary` ordering without changing the envelope, NDJSON HTTP contract or stdio behaviour.
+- [x] 4.1 Add the SSE response binding to `POST /v1/streams` for `accept: text/event-stream`: one `event: decli` record per result event with one JSON `data:` line and a blank line, no `id:`/`retry:`, `content-type: text/event-stream; charset=utf-8`, `cache-control: no-store`, `stream.ready` first, `stream.summary` last, then close; reject an unacceptable `accept` with `406` and an unsupported body codec with `415`.
+- [x] 4.2 Add the WebSocket binding at `GET /v1/streams/ws` with subprotocol `decli.stream.v1`: one text frame per producer event, one text frame per result event, close `1000` after `stream.summary`, HTTP `400` for a missing or wrong subprotocol before upgrade, and one session per connection with no resume.
+- [x] 4.3 Reject a binary frame with `stream.error` `codec_unsupported_construct`, `stream.summary` and close `1003`; reject a malformed or oversized frame with the codec error, `stream.summary` and close `1002`; apply no event after the failure.
+- [x] 4.4 Reuse the stage-04 assembler, result catalogue and `stream.summary` ordering without changing the envelope, NDJSON HTTP contract or stdio behaviour.
 
 ## 5. Parity, errors, documentation and validation
 

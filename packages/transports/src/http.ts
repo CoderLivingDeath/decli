@@ -1,5 +1,12 @@
 import { JsonlDecoder, encodeJsonl } from "@decli/codecs";
 import type { StreamEvent } from "@decli/protocol";
+import {
+  SSE_MEDIA_TYPE,
+  acceptsNdjson,
+  acceptsSse,
+  encodeSseEvent,
+  type StreamEncoding,
+} from "./sse";
 
 /** Путь one-way HTTP-привязки потока. */
 export const HTTP_STREAM_PATH = "/v1/streams";
@@ -14,7 +21,7 @@ const DEFAULT_MODE = "one-way";
  */
 export interface HttpStreamSession {
   readonly signal: AbortSignal;
-  /** Пишет результат строкой NDJSON; после разрыва ничего не пишет. */
+  /** Пишет результат в формате ответа (NDJSON или SSE); после разрыва ничего не пишет. */
   write(event: StreamEvent): Promise<void>;
 }
 
@@ -58,6 +65,18 @@ function streamMode(request: Request): string {
   return raw === "" ? DEFAULT_MODE : raw;
 }
 
+/**
+ * Выбирает формат ответа из `accept`: SSE при явном `text/event-stream`,
+ * иначе NDJSON (включая отсутствие заголовка и wildcard).
+ */
+function responseEncoding(request: Request): StreamEncoding | undefined {
+  if (acceptsSse(request)) {
+    return "sse";
+  }
+
+  return acceptsNdjson(request) ? "ndjson" : undefined;
+}
+
 /** Проверяет запрос до чтения тела; возвращает JSON-ответ при отказе. */
 function rejectRequest(request: Request, path: string): Response | undefined {
   if (new URL(request.url).pathname !== path) {
@@ -86,10 +105,22 @@ function rejectRequest(request: Request, path: string): Response | undefined {
     return jsonError(400, "invalid_request", "request body must be an NDJSON stream");
   }
 
+  if (responseEncoding(request) === undefined) {
+    return jsonError(
+      406,
+      "not_acceptable",
+      `Accept must allow ${SSE_MEDIA_TYPE} or ${NDJSON}`,
+    );
+  }
+
   return undefined;
 }
 
-function streamBody(request: Request, options: HttpStreamOptions): ReadableStream<Uint8Array> {
+function streamBody(
+  request: Request,
+  options: HttpStreamOptions,
+  encoding: StreamEncoding,
+): ReadableStream<Uint8Array> {
   const gate = new AbortController();
   const encoder = new TextEncoder();
   let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
@@ -120,7 +151,15 @@ function streamBody(request: Request, options: HttpStreamOptions): ReadableStrea
       }
 
       try {
-        controller.enqueue(encoder.encode(encodeJsonl(event)));
+        controller.enqueue(
+          encoder.encode(encoding === "sse" ? encodeSseEvent(event) : encodeJsonl(event)),
+        );
+
+        // SSE закрывает ответ сразу после summary; дальнейшие записи отбрасываются.
+        if (encoding === "sse" && event.type === "stream.summary") {
+          close();
+          stop?.();
+        }
       } catch {
         gate.abort();
       }
@@ -217,8 +256,10 @@ function streamBody(request: Request, options: HttpStreamOptions): ReadableStrea
 }
 
 /**
- * Отвечает на `POST /v1/streams` потоковым NDJSON.
+ * Отвечает на `POST /v1/streams` потоковым NDJSON или SSE.
  * Тело запроса — события производителя, тело ответа — результаты.
+ * SSE выбирается заголовком `accept: text/event-stream`; остальные
+ * допустимые `accept` получают NDJSON, несовместимый — `406`.
  * Режим `one-way` единственный; `duplex` отклоняется до чтения тела.
  */
 export function handleStreamRequest(
@@ -231,11 +272,14 @@ export function handleStreamRequest(
     return rejection;
   }
 
-  return new Response(streamBody(request, options), {
+  const encoding = responseEncoding(request) ?? "ndjson";
+
+  return new Response(streamBody(request, options, encoding), {
     status: 200,
     headers: {
-      "content-type": `${NDJSON}; charset=utf-8`,
+      "content-type": `${encoding === "sse" ? SSE_MEDIA_TYPE : NDJSON}; charset=utf-8`,
       "cache-control": "no-store",
+      vary: "accept",
       "x-content-type-options": "nosniff",
     },
   });

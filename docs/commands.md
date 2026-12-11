@@ -125,7 +125,7 @@ Streaming не добавляет CLI-команду и не меняет кон
 |---|---|
 | `@decli/protocol` | `StreamEvent`, `StreamHello`, `parseStreamHello`, `StreamSession`, `ReplayGuard`, `ProtocolError` |
 | `@decli/codecs` | `JsonlDecoder` и `encodeJsonl` |
-| `@decli/transports` | `StdioTransport` и `handleStreamRequest` |
+| `@decli/transports` | `StdioTransport`, `handleStreamRequest`, `handleWebSocketRequest` и `streamWebSocketHandler` |
 | `@decli/streaming` | `Assembler`, `CommandRegistry`, `RevisionStore`, `DependencyGraph` |
 
 ### stdio
@@ -185,6 +185,53 @@ const server = Bun.serve({
 - Режим один — `one-way` (заголовок `X-Decli-Stream-Mode` можно не передавать); `duplex` отклоняется.
 - До чтения тела: `404` неизвестный путь, `405` не POST, `415` чужой content type, `400` неподдерживаемый режим или пустое тело. Это JSON-ответы `{ code, message }`.
 - После старта потока ошибки протокола и сборки идут в теле как `stream.error`, последним событием всегда приходит `stream.summary`.
+
+### SSE
+
+Тот же `POST /v1/streams` отвечает SSE, если клиент просит `Accept: text/event-stream`. Каждый результат — одна запись:
+
+```text
+event: decli
+data: {"seq":1,"type":"stream.ready","id":"stream.ready-1","payload":{...}}
+
+```
+
+- `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-store`.
+- `stream.ready` — первая запись, `stream.summary` — последняя; после неё ответ закрывается.
+- `id:` и `retry:` не отправляются. Реконнект и resume в MVP не поддержаны; клиент повторяет сессию целиком.
+- `Accept`, который не допускает ни SSE, ни NDJSON, отклоняется с `406` до чтения тела.
+
+```ts
+const response = await fetch("http://127.0.0.1:8080/v1/streams", {
+  method: "POST",
+  headers: { "content-type": "application/x-ndjson", accept: "text/event-stream" },
+  body: producerNdjson,
+});
+```
+
+### WebSocket
+
+Одна сессия на соединение: `GET /v1/streams/ws` с сабпротоколом `decli.stream.v1`.
+
+- Клиент отправляет один текстовый кадр на событие производителя.
+- Пустой текстовый кадр завершает события производителя (у WebSocket нет half-close).
+- Сервер отправляет один текстовый кадр на результат и закрывает соединение кодом `1000` после `stream.summary`.
+- Бинарный кадр — `stream.error` с `codec_unsupported_construct`, затем `stream.summary` и закрытие `1003`.
+- Неразобранный кадр — `stream.error` с кодом кодека, затем `stream.summary` и закрытие `1002`.
+- Переполнение буфера отправки закрывает сессию кодом `1011`; события не теряются молча.
+- Нет сабпротокола или он другой — HTTP `400` до upgrade. Реконнект, resume, мультиплексирование и вторая сессия на соединении не поддержаны.
+
+```ts
+const callbacks = {
+  async onEvent(value, frame, session) { /* assembler.accept → session.write */ },
+  async onEnd(session) { /* assembler.finish → session.write */ },
+};
+const server = Bun.serve({
+  fetch: (request, bunServer) =>
+    handleWebSocketRequest(request, bunServer, callbacks),
+  websocket: streamWebSocketHandler(callbacks),
+});
+```
 
 `Assembler` применяет события транзакционно и публикует команду только после `command.commit`. Для help хост берёт `assembler.toCliConfig()`, для запуска — `pinRevision(commandId, "latest")` (или явный `sha256:...`), который проверяет digest и, при политике `require`, подпись.
 

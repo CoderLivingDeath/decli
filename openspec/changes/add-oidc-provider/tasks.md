@@ -16,4 +16,5 @@
 
 - [x] 3.1 Add offline tests with a stub IdP and generated RSA keys: valid token, issuer/audience/algorithm rejection, clock skew, key rotation, cache reuse and outage behaviour.
 - [x] 3.2 Verify the default token provider still authorizes existing requests and a substitute provider keeps the `401`/`403` HTTP contract.
-- [ ] 3.3 Run `bun x tsc --noEmit`, `bun test tests`, `bun run validate:examples` and `bun test apps/registry/tests`.
+- [x] 3.3 Run `bun x tsc --noEmit`, `bun test tests`, `bun run validate:examples` and `bun test apps/registry/tests`.
+- [x] 3.4 Remote verification on `myContabo-1` from an isolated `/tmp` checkout and a throwaway PostgreSQL container, without touching the production `/root/decli-ui` stack: typecheck, 579 repository tests, 4 example configs and all 43 registry tests passed.

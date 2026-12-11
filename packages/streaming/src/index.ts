@@ -41,3 +41,20 @@ export {
   type CommandRevision,
   type SealedScript,
 } from "./registry";
+export {
+  RevisionError,
+  RevisionStore,
+  assertDigest,
+  canonicalJson,
+  revisionDigest,
+  scriptDigest,
+  type Revision,
+  type RevisionContent,
+  type RevisionErrorCode,
+  type RevisionErrorDetails,
+  type RevisionInput,
+  type RevisionMetadata,
+  type RevisionSignature,
+  type RevisionStoreOptions,
+  type SignaturePolicy,
+} from "./revisions";

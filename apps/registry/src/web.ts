@@ -1,4 +1,13 @@
-import { authenticate, hasPermission } from "./auth";
+import {
+  authenticate,
+  hasPermission,
+  issueToken,
+  listTokens,
+  normalizePermissions,
+  revokeToken,
+  type IssuedToken,
+  type TokenSummary,
+} from "./auth";
 import {
   getPackage,
   listPackages,
@@ -49,6 +58,14 @@ export interface LoginPageData {
 
 export interface PublishPageData {
   session: WebSession | null;
+  error?: string;
+}
+
+export interface TokensPageData {
+  session: WebSession | null;
+  tokens: TokenSummary[];
+  issued?: IssuedToken;
+  message?: string;
   error?: string;
 }
 
@@ -104,6 +121,7 @@ function layout(title: string, session: WebSession | null, body: string): string
   <nav>
     <a href="/ui">Catalogue</a>
     ${session?.canPublish ? `<a href="/ui/publish">Publish</a>` : ""}
+    ${session?.canAdmin ? `<a href="/ui/tokens">Tokens</a>` : ""}
     ${account}
   </nav>
 </header>
@@ -260,6 +278,62 @@ ${messageBlock(undefined, data.error)}
   );
 }
 
+export function renderTokensPage(data: TokensPageData): string {
+  const rows =
+    data.tokens.length === 0
+      ? `<tr><td colspan="5" class="muted">No tokens.</td></tr>`
+      : data.tokens
+          .map(
+            (entry) => `<tr>
+  <td>${escapeHtml(entry.name)}</td>
+  <td>${escapeHtml(entry.permissions.join(", "))}</td>
+  <td>${escapeHtml(entry.createdAt)}</td>
+  <td>${entry.revokedAt === null ? '<span class="badge">active</span>' : `<span class="badge">revoked ${escapeHtml(entry.revokedAt)}</span>`}</td>
+  <td>${
+    entry.revokedAt === null
+      ? `<form method="post" action="/ui/tokens/${encodeURIComponent(entry.id)}/revoke"><button type="submit">Revoke</button></form>`
+      : ""
+  }</td>
+</tr>`,
+          )
+          .join("\n");
+
+  const issued =
+    data.issued === undefined
+      ? ""
+      : `<section class="panel">
+  <h2>Token issued</h2>
+  <p class="muted">Copy this value now: it is shown only once.</p>
+  <p><code>${escapeHtml(data.issued.token)}</code></p>
+</section>`;
+
+  return layout(
+    "Tokens",
+    data.session,
+    `<h1>API tokens</h1>
+${messageBlock(data.message, data.error)}
+${issued}
+<table>
+  <thead><tr><th>Name</th><th>Permissions</th><th>Created</th><th>State</th><th></th></tr></thead>
+  <tbody>
+${rows}
+  </tbody>
+</table>
+<form class="panel" method="post" action="/ui/tokens">
+  <h2>Issue token</h2>
+  <div class="row">
+    <label for="token-name">Name</label>
+    <input id="token-name" type="text" name="name" required>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" name="permissions" value="publish"> publish</label>
+    <label><input type="checkbox" name="permissions" value="admin"> admin</label>
+    <button type="submit">Issue</button>
+  </div>
+</form>`,
+  );
+}
+
 export function renderErrorPage(status: number, message: string, session: WebSession | null): string {
   return layout(
     `Error ${status}`,
@@ -396,6 +470,62 @@ export async function handleWeb(request: Request, context: WebContext): Promise<
       return html(renderErrorPage(405, "method not allowed", session), 405);
     }
     return redirect("/ui", { "set-cookie": clearSessionCookie(secure) });
+  }
+
+  if (segments[1] === "tokens") {
+    if (session === null) {
+      return redirect("/ui/login?next=%2Fui%2Ftokens");
+    }
+    if (!session.canAdmin) {
+      return html(renderErrorPage(403, "admin permission required", session), 403);
+    }
+
+    if (segments.length === 2 && request.method === "GET") {
+      return html(
+        renderTokensPage({
+          session,
+          tokens: await listTokens(context.sql),
+          message: url.searchParams.get("message") ?? undefined,
+        }),
+      );
+    }
+
+    if (segments.length === 2 && request.method === "POST") {
+      const form = await request.formData();
+      const name = typeof form.get("name") === "string" ? String(form.get("name")).trim() : "";
+      const permissions = normalizePermissions(form.getAll("permissions"));
+      if (name.length === 0 || permissions === null) {
+        return html(
+          renderTokensPage({
+            session,
+            tokens: await listTokens(context.sql),
+            error:
+              name.length === 0
+                ? "name is required"
+                : "choose at least one of publish or admin",
+          }),
+          400,
+        );
+      }
+      return html(
+        renderTokensPage({
+          session,
+          tokens: await listTokens(context.sql),
+          issued: await issueToken(context.sql, { name, permissions }),
+        }),
+      );
+    }
+
+    if (segments.length === 4 && segments[3] === "revoke" && request.method === "POST") {
+      const id = segments[2]!;
+      const revoked = /^\d+$/.test(id) ? await revokeToken(context.sql, id) : null;
+      if (revoked === null) {
+        return html(renderErrorPage(404, `token ${id} not found`, session), 404);
+      }
+      return redirect(`/ui/tokens?message=${encodeURIComponent(`Token ${revoked.name} revoked.`)}`);
+    }
+
+    return html(renderErrorPage(404, "route not found", session), 404);
   }
 
   if (segments[1] === "publish") {

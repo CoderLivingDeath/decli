@@ -105,6 +105,9 @@ http://127.0.0.1:8080/ui
 | `GET /v1/packages/{name}/{version}` | Конкретная версия, включая скрытую |
 | `GET /v1/packages/{name}/{version}/download` | Скачать архив |
 | `POST /v1/packages` | Опубликовать архив, нужен `Bearer`-токен |
+| `POST /v1/tokens` | Выдать токен (`name`, `permissions`), нужен `admin`; raw-значение возвращается один раз |
+| `GET /v1/tokens` | Список токенов без raw и хешей, нужен `admin` |
+| `POST /v1/tokens/{id}/revoke` | Отозвать токен, нужен `admin` |
 | `GET /ui` | Server Web UI |
 | `POST /ui/login` | Вход по токену |
 | `POST /ui/logout` | Выход |
@@ -112,6 +115,11 @@ http://127.0.0.1:8080/ui
 | `POST /ui/packages/{name}/visibility` | Сменить `public`/`internal` |
 | `POST /ui/packages/{name}/{version}/hide` | Скрыть или вернуть версию |
 | `POST /ui/packages/{name}/{version}/delete` | Попытка удаления, всегда отклоняется |
+| `GET /ui/tokens` | Выдача и отзыв токенов, нужен `admin` |
+| `POST /ui/tokens` | Выдать токен, raw-значение показывается один раз |
+| `POST /ui/tokens/{id}/revoke` | Отозвать токен |
+
+Токены хранятся только в виде SHA-256-хеша. После отзыва запросы с токеном получают `401`; `DECLI_ADMIN_TOKEN` остаётся идемпотентным bootstrap-токеном и снова активируется при рестарте.
 
 ## Разработка
 

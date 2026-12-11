@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { manifestDigest, sha256Hex } from "../src/crypto";
-import { hashToken } from "../src/auth";
+import { hashToken, normalizePermissions } from "../src/auth";
 import { parseManifest, verifyPackage } from "../src/package";
 import type { PackageManifest } from "../src/package";
 import { createSignedPackage } from "./fixtures";
@@ -41,6 +41,17 @@ describe("token hashing", () => {
   test("is deterministic and does not expose the token", () => {
     expect(hashToken("secret")).toBe(hashToken("secret"));
     expect(hashToken("secret")).not.toContain("secret");
+  });
+});
+
+describe("token permissions", () => {
+  test("accepts declared permissions once and rejects unknown shapes", () => {
+    expect(normalizePermissions(["publish"])).toEqual(["publish"]);
+    expect(normalizePermissions(["admin", "publish", "admin"])).toEqual(["admin", "publish"]);
+    expect(normalizePermissions([])).toBeNull();
+    expect(normalizePermissions("publish")).toBeNull();
+    expect(normalizePermissions(["root"])).toBeNull();
+    expect(normalizePermissions(["publish", 1])).toBeNull();
   });
 });
 

@@ -57,11 +57,11 @@ flowchart LR
 - `decli build` как ESM single-file MVP.
 - Обратная засылка спек: `cli/config`, `cli/execution`, `cli/storages`, `cli/bundling`.
 
-**Отложено:**
+**Закрыто после MVP:**
 
-- i18n — после MVP этапа 01, отдельным изменением.
-- Watch-режим — после MVP этапа 01.
-- `--dry-run` — после MVP этапа 01.
+- i18n — изменение `add-runtime-i18n`.
+- Watch-режим — изменение `add-runtime-watch`.
+- `--dry-run` — изменение `add-runtime-dry-run`.
 
 **Критерии завершения:**
 

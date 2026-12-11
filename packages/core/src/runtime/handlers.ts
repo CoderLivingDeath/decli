@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SpecError } from "./errors";
+import { t, type Locale } from "./i18n";
 import type { Handler } from "./types";
 
 const refPattern = /^(\.{1,2}\/[^#]+)#(default|[A-Za-z_$][A-Za-z0-9_$]*)$/;
@@ -11,13 +12,14 @@ export interface HandlerResolver {
   resolve(target: HandlerTarget): Promise<Handler>;
 }
 
-export function splitHandlerRef(ref: string): { file: string; exportName: string } {
+export function splitHandlerRef(
+  ref: string,
+  locale: Locale = "en",
+): { file: string; exportName: string } {
   const match = refPattern.exec(ref);
 
   if (!match) {
-    throw new SpecError(
-      `invalid handler reference "${ref}", expected "./path/file.ts#export"`,
-    );
+    throw new SpecError(t(locale, "invalidHandlerRef", ref));
   }
 
   return { file: match[1]!, exportName: match[2]! };
@@ -30,7 +32,10 @@ export function splitHandlerRef(ref: string): { file: string; exportName: string
 export class HandlerRegistry implements HandlerResolver {
   private readonly modules = new Map<string, Promise<Record<string, unknown>>>();
 
-  constructor(private readonly specDir: string) {}
+  constructor(
+    private readonly specDir: string,
+    private readonly locale: Locale = "en",
+  ) {}
 
   async resolve(target: HandlerTarget): Promise<Handler> {
     if (typeof target === "function") {
@@ -38,10 +43,10 @@ export class HandlerRegistry implements HandlerResolver {
     }
 
     if (typeof target !== "string") {
-      throw new SpecError("handler must be a function or a module reference");
+      throw new SpecError(t(this.locale, "handlerMustBeFunction"));
     }
 
-    const { file, exportName } = splitHandlerRef(target);
+    const { file, exportName } = splitHandlerRef(target, this.locale);
     const url = pathToFileURL(resolve(this.specDir, file)).href;
 
     let pending = this.modules.get(url);
@@ -58,13 +63,13 @@ export class HandlerRegistry implements HandlerResolver {
     } catch (error) {
       this.modules.delete(url);
       const reason = error instanceof Error ? error.message : String(error);
-      throw new SpecError(`cannot load ${file}: ${reason}`);
+      throw new SpecError(t(this.locale, "cannotLoadHandler", file, reason));
     }
 
     const candidate = exportName === "default" ? module.default : module[exportName];
 
     if (typeof candidate !== "function") {
-      throw new SpecError(`export "${exportName}" not found in ${file}`);
+      throw new SpecError(t(this.locale, "exportNotFound", exportName, file));
     }
 
     return candidate as Handler;
@@ -73,7 +78,10 @@ export class HandlerRegistry implements HandlerResolver {
 
 /** Реестр для бандла: ссылки уже разрешены в импортированные функции. */
 export class StaticHandlerRegistry implements HandlerResolver {
-  constructor(private readonly handlers: ReadonlyMap<string, Handler>) {}
+  constructor(
+    private readonly handlers: ReadonlyMap<string, Handler>,
+    private readonly locale: Locale = "en",
+  ) {}
 
   async resolve(target: HandlerTarget): Promise<Handler> {
     if (typeof target === "function") {
@@ -81,13 +89,13 @@ export class StaticHandlerRegistry implements HandlerResolver {
     }
 
     if (typeof target !== "string") {
-      throw new SpecError("handler must be a function or a module reference");
+      throw new SpecError(t(this.locale, "handlerMustBeFunction"));
     }
 
     const handler = this.handlers.get(target);
 
     if (handler === undefined) {
-      throw new SpecError(`handler "${target}" is not bundled`);
+      throw new SpecError(t(this.locale, "handlerNotBundled", target));
     }
 
     return handler;

@@ -106,6 +106,23 @@ const invalidCases: InvalidCase[] = [
     message: '"-h" is reserved',
   },
   {
+    name: "reserved long flag",
+    config: config({
+      go: command({
+        options: [
+          {
+            name: "preview",
+            long: "dry-run",
+            type: "boolean",
+            description: "Preview",
+          },
+        ],
+      }),
+    }),
+    path: "commands.go.options[0].long",
+    message: '"--dry-run" is reserved',
+  },
+  {
     name: "boolean repeatable option",
     config: config({
       go: command({

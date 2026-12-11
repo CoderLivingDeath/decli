@@ -23,18 +23,21 @@ import {
 } from "./hooks";
 import {
   renderCommand,
+  renderDryRun,
   renderGroup,
   renderTopLevel,
   runnerHelp,
   topUsage,
   usageFor,
 } from "./help";
+import { resolveLocale, t, type Locale } from "./i18n";
 import { createLogger } from "./logger";
 import { parseArguments } from "./parse";
 import type { Context, Sink } from "./types";
 import { runCommandValidator, runValueValidators } from "./validators";
 import { RUNNER_VERSION } from "./version";
 import { createXmlHandlerRegistry } from "./xml";
+import { watchCli } from "./watch";
 import { StorageRegistry } from "../storage/registry";
 
 export interface RunnerOptions {
@@ -44,6 +47,8 @@ export interface RunnerOptions {
   stdout?: Sink;
   stderr?: Sink;
   env?: Record<string, string | undefined>;
+  /** Язык справки и ошибок; по умолчанию из env (DECLI_LANG, LANG). */
+  locale?: Locale;
 }
 
 export interface RunOptions extends RunnerOptions {
@@ -75,16 +80,27 @@ export async function runProgram(
 ): Promise<number> {
   const stdout = options.stdout ?? process.stdout;
   const stderr = options.stderr ?? process.stderr;
+  const locale = resolveLocale(options.env ?? process.env, options.locale);
 
-  if (argv.length === 0) {
-    stderr.write(`${runnerHelp(RUNNER_VERSION)}\n`);
+  let index = 0;
+  let watching = false;
+
+  while (argv[index] === "--watch" || argv[index] === "-w") {
+    watching = true;
+    index += 1;
+  }
+
+  const rest = argv.slice(index);
+
+  if (rest.length === 0) {
+    stderr.write(`${runnerHelp(RUNNER_VERSION, locale)}\n`);
     return 2;
   }
 
-  const first = argv[0]!;
+  const first = rest[0]!;
 
   if (first === "-h" || first === "--help") {
-    stdout.write(`${runnerHelp(RUNNER_VERSION)}\n`);
+    stdout.write(`${runnerHelp(RUNNER_VERSION, locale)}\n`);
     return 0;
   }
 
@@ -94,11 +110,21 @@ export async function runProgram(
   }
 
   if (first.startsWith("-")) {
-    stderr.write(`error: unknown option '${first}'\n\n${runnerHelp(RUNNER_VERSION)}\n`);
+    stderr.write(
+      `${t(locale, "errorLabel")}: ${t(locale, "unknownOption", first)}\n\n` +
+        `${runnerHelp(RUNNER_VERSION, locale)}\n`,
+    );
     return 2;
   }
 
-  return runCli({ ...options, configPath: first, argv: argv.slice(1) });
+  const runOptions = {
+    ...options,
+    locale,
+    configPath: first,
+    argv: rest.slice(1),
+  };
+
+  return watching ? watchCli(runOptions) : runCli(runOptions);
 }
 
 /**
@@ -108,6 +134,7 @@ export async function runCli(options: RunOptions): Promise<number> {
   const cwd = options.cwd ?? process.cwd();
   const stderr = options.stderr ?? process.stderr;
   const configPath = resolve(cwd, options.configPath);
+  const locale = resolveLocale(options.env ?? process.env, options.locale);
 
   try {
     const loaded = await loadConfigCatching(configPath);
@@ -117,12 +144,12 @@ export async function runCli(options: RunOptions): Promise<number> {
       const details = toIssues(parsed.error)
         .map((issue) => `  ${issue.path || "<root>"}: ${issue.message}`)
         .join("\n");
-      throw new SpecError(`invalid configuration:\n${details}`);
+      throw new SpecError(t(locale, "invalidConfiguration", details));
     }
 
     const handlers =
       loaded.scripts === undefined
-        ? new HandlerRegistry(dirname(configPath))
+        ? new HandlerRegistry(dirname(configPath), locale)
         : await createXmlHandlerRegistry(configPath, parsed.data, loaded.scripts);
 
     return runConfig(parsed.data, {
@@ -142,6 +169,7 @@ export async function runCli(options: RunOptions): Promise<number> {
       cwd,
       specPath: configPath,
       variables: {},
+      locale,
     });
   }
 }
@@ -175,11 +203,13 @@ async function runConfig(
   const stdout = options.stdout ?? process.stdout;
   const stderr = options.stderr ?? process.stderr;
   const env = options.env ?? process.env;
+  const locale = resolveLocale(env, options.locale);
   const argv = [...(options.argv ?? [])];
   const configPath = resolve(cwd, options.configPath);
 
   let verbose = false;
   let quiet = false;
+  let dryRun = false;
   let usage = `${configPath} <command> [options]`;
   let hooks: ResolvedHook[] = [];
   let context: Context | undefined;
@@ -203,7 +233,7 @@ async function runConfig(
         stderr,
       });
     } catch (error) {
-      throw asStorageSpecError(error);
+      throw asStorageSpecError(error, locale);
     }
 
     const storages = storageRegistry.record();
@@ -230,10 +260,11 @@ async function runConfig(
       return next;
     };
 
-    const resolution = resolvePath(config, argv);
+    const resolution = resolvePath(config, argv, locale);
 
     verbose = resolution.verbose;
     quiet = resolution.quiet;
+    dryRun = resolution.dryRun;
 
     if (resolution.kind === "version") {
       stdout.write(`${config.name}${config.version ? ` ${config.version}` : ""}\n`);
@@ -249,10 +280,10 @@ async function runConfig(
       const text =
         custom ??
         (resolution.node === undefined
-          ? renderTopLevel(config)
+          ? renderTopLevel(config, locale)
           : resolution.node.commands !== undefined
-            ? renderGroup(config, resolution.path, resolution.node)
-            : renderCommand(config, resolution.path, resolution.node));
+            ? renderGroup(config, resolution.path, resolution.node, locale)
+            : renderCommand(config, resolution.path, resolution.node, locale));
 
       stdout.write(`${text}\n`);
       return 0;
@@ -265,7 +296,9 @@ async function runConfig(
 
     if (hasHelpFlag(rest)) {
       const custom = await collectHelp(hooks, { ...context, command: commandName });
-      stdout.write(`${custom ?? renderCommand(config, commandPath, command)}\n`);
+      stdout.write(
+        `${custom ?? renderCommand(config, commandPath, command, locale)}\n`,
+      );
       return 0;
     }
 
@@ -274,27 +307,55 @@ async function runConfig(
       return 0;
     }
 
-    const storageIssues = await runStorageAction(() => storageRegistry!.preflight());
+    // Dry-run не создаёт и не пишет storages, даже если флаг стоит после команды.
+    dryRun = dryRun || hasDryRunFlag(rest);
 
-    if (storageIssues.length > 0) {
-      throw new SpecError(
-        `invalid storages:\n${storageIssues
-          .map((issue) => `  ${issue.path || "<root>"}: ${issue.message}`)
-          .join("\n")}`,
+    if (!dryRun) {
+      const storageIssues = await runStorageAction(
+        () => storageRegistry!.preflight(),
+        locale,
+      );
+
+      if (storageIssues.length > 0) {
+        throw new SpecError(
+          t(
+            locale,
+            "invalidStorages",
+            storageIssues
+              .map((issue) => `  ${issue.path || "<root>"}: ${issue.message}`)
+              .join("\n"),
+          ),
+        );
+      }
+
+      await runStorageAction(
+        () => storageRegistry!.createPhase("onLoad"),
+        locale,
       );
     }
 
-    await runStorageAction(() => storageRegistry!.createPhase("onLoad"));
-
     await runLifecycleHooks(hooks, "beforeParse", { ...context, argv: rest });
 
-    const rawArguments = parseArguments(command, rest, { verbose, quiet });
+    const rawArguments = parseArguments(
+      command,
+      rest,
+      { verbose, quiet, dryRun },
+      locale,
+    );
 
     verbose = rawArguments.globals.verbose;
     quiet = rawArguments.globals.quiet;
+    dryRun = rawArguments.globals.dryRun;
     context = makeContext(commandName);
 
-    const bound = bindCommand({ command, raw: rawArguments, cwd, env, usage });
+    const bound = bindCommand({
+      command,
+      raw: rawArguments,
+      cwd,
+      env,
+      usage,
+      locale,
+    });
     const runContext = createRunContext(context, bound);
 
     await runValueValidators({ command, bound, context, registry, usage });
@@ -303,13 +364,23 @@ async function runConfig(
       await runCommandValidator(registry, command.validate, runContext, usage);
     }
 
+    if (dryRun) {
+      stdout.write(
+        `${renderDryRun(config, commandPath, command, bound, locale)}\n`,
+      );
+      return 0;
+    }
+
     await runLifecycleHooks(hooks, "afterParse", runContext);
-    await runStorageAction(() => storageRegistry!.createPhase("onRun"));
+    await runStorageAction(
+      () => storageRegistry!.createPhase("onRun"),
+      locale,
+    );
 
     await runLifecycleHooks(hooks, "beforeRun", runContext);
 
     if (command.handler === undefined) {
-      throw new SpecError(`command "${commandName}" has no handler`);
+      throw new SpecError(t(locale, "commandNoHandler", commandName));
     }
 
     const handler = await registry.resolve(command.handler);
@@ -331,6 +402,7 @@ async function runConfig(
       cwd,
       specPath: configPath,
       variables,
+      locale,
     });
 
     return exitCode;
@@ -340,27 +412,30 @@ async function runConfig(
         await storageRegistry.cleanup(exitCode);
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
-        stderr.write(`warning: storage cleanup failed: ${reason}\n`);
+        stderr.write(`${t(locale, "storageCleanupFailed", reason)}\n`);
       }
     }
   }
 }
 
-async function runStorageAction<T>(action: () => Promise<T>): Promise<T> {
+async function runStorageAction<T>(
+  action: () => Promise<T>,
+  locale: Locale,
+): Promise<T> {
   try {
     return await action();
   } catch (error) {
-    throw asStorageSpecError(error);
+    throw asStorageSpecError(error, locale);
   }
 }
 
-function asStorageSpecError(error: unknown): SpecError {
+function asStorageSpecError(error: unknown, locale: Locale): SpecError {
   if (error instanceof SpecError) {
     return error;
   }
 
   const reason = error instanceof Error ? error.message : String(error);
-  return new SpecError(`storage error: ${reason}`);
+  return new SpecError(t(locale, "storageError", reason));
 }
 
 interface LoadedConfig {
@@ -392,6 +467,7 @@ interface FailureOptions {
   cwd: string;
   specPath: string;
   variables: Readonly<Record<string, JsonValue>>;
+  locale: Locale;
 }
 
 async function reportFailure(
@@ -427,12 +503,16 @@ async function reportFailure(
     exitCode = override.exitCode;
   }
 
-  options.stderr.write(`error: ${message}\n`);
+  options.stderr.write(
+    `${t(options.locale, "errorLabel")}: ${message}\n`,
+  );
 
   if (error instanceof UsageError) {
     const usage = error.usage ?? options.usage;
     if (usage !== undefined) {
-      options.stderr.write(`Usage: ${usage}\n`);
+      options.stderr.write(
+        `${t(options.locale, "usageLabel")}: ${usage}\n`,
+      );
     }
   }
 
@@ -455,8 +535,9 @@ type PathResolution =
       node: CommandSpec | undefined;
       verbose: boolean;
       quiet: boolean;
+      dryRun: boolean;
     }
-  | { kind: "version"; verbose: boolean; quiet: boolean }
+  | { kind: "version"; verbose: boolean; quiet: boolean; dryRun: boolean }
   | {
       kind: "run";
       path: string[];
@@ -464,18 +545,24 @@ type PathResolution =
       rest: string[];
       verbose: boolean;
       quiet: boolean;
+      dryRun: boolean;
     };
 
 /**
  * Идёт по дереву команд, пропуская глобальные флаги.
  * Возвращает листовую команду, запрос справки/версии или ошибку.
  */
-function resolvePath(config: CliConfig, argv: readonly string[]): PathResolution {
+function resolvePath(
+  config: CliConfig,
+  argv: readonly string[],
+  locale: Locale,
+): PathResolution {
   let level: Record<string, CommandSpec> = config.commands;
   let node: CommandSpec | undefined;
   const path: string[] = [];
   let verbose = false;
   let quiet = false;
+  let dryRun = false;
   let index = 0;
 
   while (true) {
@@ -494,6 +581,12 @@ function resolvePath(config: CliConfig, argv: readonly string[]): PathResolution
         continue;
       }
 
+      if (token === "--dry-run") {
+        dryRun = true;
+        index += 1;
+        continue;
+      }
+
       break;
     }
 
@@ -503,22 +596,22 @@ function resolvePath(config: CliConfig, argv: readonly string[]): PathResolution
     if (token === undefined) {
       throw new UsageError(
         path.length === 0
-          ? "missing command"
-          : `missing subcommand for "${path.join(" ")}"`,
+          ? t(locale, "missingCommand")
+          : t(locale, "missingSubcommand", path.join(" ")),
         usage,
       );
     }
 
     if (token === "-h" || token === "--help") {
-      return { kind: "help", path, node, verbose, quiet };
+      return { kind: "help", path, node, verbose, quiet, dryRun };
     }
 
     if (token === "-V" || token === "--version") {
-      return { kind: "version", verbose, quiet };
+      return { kind: "version", verbose, quiet, dryRun };
     }
 
     if (token.startsWith("-")) {
-      throw new UsageError(`unknown option '${token}'`, usage);
+      throw new UsageError(t(locale, "unknownOption", token), usage);
     }
 
     const match = findInLevel(level, token);
@@ -526,8 +619,8 @@ function resolvePath(config: CliConfig, argv: readonly string[]): PathResolution
     if (match === undefined) {
       throw new UsageError(
         path.length === 0
-          ? `unknown command "${token}"`
-          : `unknown subcommand "${token}" for "${path.join(" ")}"`,
+          ? t(locale, "unknownCommand", token)
+          : t(locale, "unknownSubcommand", token, path.join(" ")),
         usage,
       );
     }
@@ -548,6 +641,7 @@ function resolvePath(config: CliConfig, argv: readonly string[]): PathResolution
       rest: argv.slice(index),
       verbose,
       quiet,
+      dryRun,
     };
   }
 }
@@ -577,6 +671,19 @@ function hasHelpFlag(tokens: readonly string[]): boolean {
       return false;
     }
     if (token === "--help" || token === "-h") {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function hasDryRunFlag(tokens: readonly string[]): boolean {
+  for (const token of tokens) {
+    if (token === "--") {
+      return false;
+    }
+    if (token === "--dry-run") {
       return true;
     }
   }

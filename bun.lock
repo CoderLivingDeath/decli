@@ -38,6 +38,10 @@
         "yaml": "^2.8.1",
       },
     },
+    "packages/protocol": {
+      "name": "@decli/protocol",
+      "version": "0.1.0",
+    },
     "packages/schema": {
       "name": "@decli/schema",
       "version": "0.1.0",
@@ -72,6 +76,8 @@
     "@decli/client": ["@decli/client@workspace:apps/client"],
 
     "@decli/core": ["@decli/core@workspace:packages/core"],
+
+    "@decli/protocol": ["@decli/protocol@workspace:packages/protocol"],
 
     "@decli/registry": ["@decli/registry@workspace:apps/registry"],
 

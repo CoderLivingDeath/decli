@@ -306,25 +306,25 @@ export type ErrorHook = (
 
 - модули, на которые ссылаются `handler` и `validate` (статические ссылки `./x.ts#export`);
 - модули из `bundle.include` — для динамических импортов и плагинов (glob-маски);
-- ассеты по правилам `bundle.assets` (`.txt → text`, `.png → dataurl`);
+- ассеты по правилам `bundle.assets` (`.txt → text`, `.json → json`);
 - сама спека при `embedSpec: true` — тогда конфиг рядом с бандлом не нужен.
 
 ### Поля
 
-| Поле | Тип | По умолчанию | Описание |
-|---|---|---|---|
-| `output` | string | `./dist/<name>.bundle.js` | Путь к результату, `.js/.mjs/.cjs` |
-| `format` | `esm \| cjs` | `esm` | Модульный формат выхода |
-| `platform` | `node \| bun \| deno \| neutral` | `node` | Целевая платформа; builtins всегда external |
-| `target` | string | `node20` | Синтаксический таргет (стиль esbuild) |
-| `minify` | boolean | `true` | Минификация |
-| `sourcemap` | boolean \| `inline` \| `external` | `false` | Source map |
-| `embedSpec` | boolean | `true` | Вшить спеку в бандл |
-| `legalComments` | `none \| inline \| eof` | `none` | Лицензионные комментарии |
-| `external` | string[] | `[]` | Пакеты, которые не бандлятся |
-| `define` | object | `{}` | Compile-time подстановки |
-| `include` | string[] | `[]` | Дополнительные модули (glob) |
-| `assets` | object | `{}` | Расширение → loader |
+| Поле | Тип | По умолчанию | Описание | Поддержка |
+|---|---|---|---|---|
+| `output` | string | `./dist/<name>.bundle.js` | Путь к результату, `.js`/`.mjs` | да |
+| `format` | `esm \| cjs` | `esm` | Модульный формат выхода | только `esm` |
+| `platform` | `node \| bun \| deno \| neutral` | `node` | Целевая платформа; builtins всегда external | `node`, `bun` |
+| `target` | string | `node20` | Синтаксический таргет (стиль esbuild) | принимается, не используется |
+| `minify` | boolean | `true` | Минификация | да |
+| `sourcemap` | boolean \| `inline` \| `external` | `false` | Source map | `false`/`inline`; `external` отклоняется |
+| `embedSpec` | boolean | `true` | Вшить спеку в бандл | только `true` |
+| `legalComments` | `none \| inline \| eof` | `none` | Лицензионные комментарии | только `none` |
+| `external` | string[] | `[]` | Пакеты, которые не бандлятся | да |
+| `define` | object | `{}` | Compile-time подстановки | да |
+| `include` | string[] | `[]` | Дополнительные модули (glob) | да |
+| `assets` | object | `{}` | Расширение → loader | `text`, `json` |
 
 ### Правила
 
@@ -333,7 +333,7 @@ export type ErrorHook = (
 - Пакеты из `external` должны быть установлены у пользователя.
 - Ссылки `./handlers/greet.ts#run` остаются в спеке как есть; бандлер строит реестр и заменяет их внутренними id. В бандле файлы с диска не читаются.
 - Если ссылка на обработчик вычисляется в рантайме, её модуль обязан попасть в `include`, иначе — ошибка сборки.
-- `format: esm` требует `.js`/`.mjs`, `format: cjs` — `.js`/`.cjs`.
+- `format: esm` требует `.js`/`.mjs`; `format: cjs` и расширение `.cjs` отклоняются.
 - Минимальный размер: минификация + `legalComments: none` + `define` для `NODE_ENV` + tree-shaking неиспользуемых экспортов.
 
 ### Сборка и запуск
@@ -345,7 +345,7 @@ node ./dist/example-cli.bundle.js greet World
 
 Флаги `--minify/--no-minify` и `--sourcemap` переопределяют значения из спеки.
 
-**Текущая реализация:** поддержаны ESM, `platform: "node" | "bun"`, `embedSpec: true`, `minify`, inline sourcemap, `external`, `define`, `include` и ассеты `text`/`json`. CJS, `deno`/`neutral`, `embedSpec: false`, external sourcemap и loader `file` пока не реализованы и отклоняются при сборке.
+**Текущая реализация:** поддержаны ESM, `platform: "node" | "bun"`, `embedSpec: true`, `minify`, inline sourcemap, `external`, `define`, `include` и ассеты `text`/`json`; `legalComments` — только `none`. CJS, `.cjs`, `deno`/`neutral`, `embedSpec: false`, `sourcemap: "external"`, `legalComments: "inline" | "eof"` и loader’ы `file`/`dataurl`/`base64` пока не реализованы и отклоняются при сборке. Поле `target` схема принимает, но сборка его не использует: target определяется `platform`.
 
 ### Пример
 

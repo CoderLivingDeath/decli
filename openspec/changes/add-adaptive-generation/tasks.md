@@ -2,9 +2,9 @@
 
 ## 1. Adaptive document and plan
 
-- [ ] 1.1 Add `packages/generation` with a strict adaptive schema: the stage-05 workflow fields plus a required `generation` block, `adapter: "http"`, required absolute `endpoint` for HTTP, optional `tokenEnv`, `timeoutMs` in `1000..300000` (default `30000`) and `maxSteps` in `1..64` (default `8`); reject unknown fields in the document and in `generation`.
-- [ ] 1.2 Load adaptive documents with the existing extension-based loader and `$include` expansion, pass the workflow subset through `parseWorkflow`/`prepareWorkflow`, and validate the generation block before the first step; verify a missing `generation` remains a static workflow and a bad block exits `2` with no handler call.
-- [ ] 1.3 Verify JSON, TOML, YAML and TS forms of one adaptive document yield the same name, declared step and generation settings; verify the canonical digest covers the full adaptive document.
+- [x] 1.1 Add `packages/generation` with a strict adaptive schema: the stage-05 workflow fields plus a required `generation` block, `adapter: "http"`, required absolute `endpoint` for HTTP, optional `tokenEnv`, `timeoutMs` in `1000..300000` (default `30000`) and `maxSteps` in `1..64` (default `8`); reject unknown fields in the document and in `generation`.
+- [x] 1.2 Load adaptive documents with the existing extension-based loader and `$include` expansion, pass the workflow subset through `parseWorkflow`/`prepareWorkflow`, and validate the generation block before the first step; verify a missing `generation` remains a static workflow and a bad block exits `2` with no handler call.
+- [x] 1.3 Verify JSON, TOML, YAML and TS forms of one adaptive document yield the same name, declared step and generation settings; verify the canonical digest covers the full adaptive document.
 
 ## 2. Generation request and response contracts
 
@@ -16,7 +16,7 @@
 ## 3. Adapter contract and HTTP adapter
 
 - [ ] 3.1 Export `GenerationAdapter` with one `propose(request, options)` call returning `unknown`, a stable `id`, a frozen request and an optional abort signal; export `createAdapter` and allow an adapter to be injected through `runAdaptiveWorkflow`.
-- [ ] 3.2 Implement `HttpGenerationAdapter`: `POST` JSON, `accept: application/json`, optional bearer token from `tokenEnv`, HTTPS for non-loopback, plain HTTP only for loopback hosts, `redirect: "error"`, timeout through `AbortSignal.timeout`, one attempt, and errors for non-2xx, non-JSON, oversized, timeout and network failure.
+- [x] 3.2 Implement `HttpGenerationAdapter`: `POST` JSON, `accept: application/json`, optional bearer token from `tokenEnv`, HTTPS for non-loopback, plain HTTP only for loopback hosts, `redirect: "error"`, timeout through `AbortSignal.timeout`, one attempt, and errors for non-2xx, non-JSON, oversized, timeout and network failure.
 - [ ] 3.3 Add a deterministic in-process test adapter that implements the same interface and produces scripted proposals and stop decisions without network access; verify it can be swapped for the HTTP adapter without changing validation or execution.
 
 ## 4. Proposal validation and execution
@@ -34,20 +34,20 @@
 
 ## 6. Entry points, report and documents
 
-- [ ] 6.1 Export `runAdaptiveWorkflow`, the adapter and contract types, `HttpGenerationAdapter`, `createAdapter`, `GenerationError` and the result types from `packages/generation` and the root package as `decli/generation`; verify `bun x tsc --noEmit` passes and no package imports `@decli/generation`.
-- [ ] 6.2 Dispatch `decli workflow run <file>` to `runAdaptiveWorkflow` when the loaded document has a `generation` block, keep the static path unchanged, and refuse `decli workflow resume` for an adaptive document with exit `2`.
-- [ ] 6.3 Emit the report: one line per step with id, `declared`/`generated` source and outcome, a final line with workflow name, run id and status, the stop reason and a secret-free generation error kind on failure.
-- [ ] 6.4 Document the adaptive document, the `generation` block, the adapter contract, the request/response shapes, the output cap, the token rule and the fact that completed step output is sent to the configured endpoint.
+- [x] 6.1 Export `runAdaptiveWorkflow`, the adapter and contract types, `HttpGenerationAdapter`, `createAdapter`, `GenerationError` and the result types from `packages/generation` and the root package as `decli/generation`; verify `bun x tsc --noEmit` passes and no package imports `@decli/generation`.
+- [x] 6.2 Dispatch `decli workflow run <file>` to `runAdaptiveWorkflow` when the loaded document has a `generation` block, keep the static path unchanged, and refuse `decli workflow resume` for an adaptive document with exit `2`.
+- [x] 6.3 Emit the report: one line per step with id, `declared`/`generated` source and outcome, a final line with workflow name, run id and status, the stop reason and a secret-free generation error kind on failure.
+- [x] 6.4 Document the adaptive document, the `generation` block, the adapter contract, the request/response shapes, the output cap, the token rule and the fact that completed step output is sent to the configured endpoint.
 
 ## 7. Tests, validation and scope guardrails
 
-- [ ] 7.1 Add `tests/fixtures/generation/` adaptive documents in all four formats plus invalid documents (empty generation, unknown field, empty steps, bad timeout, bad maxSteps, bad tokenEnv, non-absolute endpoint, non-loopback HTTP endpoint) and run every test with a temporary `stateDir`, offline and without a database.
-- [ ] 7.2 Prove criterion 1 end to end with a local stub server: it returns a next-step proposal built from the previous result, the client validates and executes it, the result is recorded and the run completes on stop.
-- [ ] 7.3 Prove criterion 2 end to end: a generated step resolves against the same pinned config revision as a declared step; unknown commands and a config changed during the run are rejected before execution.
-- [ ] 7.4 Prove criterion 3 end to end: after two completed steps, a `500`, a timeout and malformed JSON each leave both results in state, report failure and exit `1` with no rollback.
-- [ ] 7.5 Prove criterion 4 end to end: the deterministic adapter satisfies the contract, the request contains only documented fields and no token, and swapping the HTTP adapter for the test adapter leaves validation, execution and exit codes unchanged.
-- [ ] 7.6 Verify the change adds no stage-07 dependency: no CBOR, YAML stream, XML SFC, SSE, WebSocket, provider SDK or new package dependency; generation uses plain JSON over `fetch` and the stage-05 workflow primitives.
-- [ ] 7.7 Run `bun x tsc --noEmit`, `bun test tests` and `openspec validate --all --strict`; verify all pass and the stage-05 regression tests still pass.
+- [x] 7.1 Add `tests/fixtures/generation/` adaptive documents in all four formats plus invalid documents (empty generation, unknown field, empty steps, bad timeout, bad maxSteps, bad tokenEnv, non-absolute endpoint, non-loopback HTTP endpoint) and run every test with a temporary `stateDir`, offline and without a database.
+- [x] 7.2 Prove criterion 1 end to end with a local stub server: it returns a next-step proposal built from the previous result, the client validates and executes it, the result is recorded and the run completes on stop.
+- [x] 7.3 Prove criterion 2 end to end: a generated step resolves against the same pinned config revision as a declared step; unknown commands and a config changed during the run are rejected before execution.
+- [x] 7.4 Prove criterion 3 end to end: after two completed steps, a `500`, a timeout and malformed JSON each leave both results in state, report failure and exit `1` with no rollback.
+- [x] 7.5 Prove criterion 4 end to end: the deterministic adapter satisfies the contract, the request contains only documented fields and no token, and swapping the HTTP adapter for the test adapter leaves validation, execution and exit codes unchanged.
+- [x] 7.6 Verify the change adds no stage-07 dependency: no CBOR, YAML stream, XML SFC, SSE, WebSocket, provider SDK or new package dependency; generation uses plain JSON over `fetch` and the stage-05 workflow primitives.
+- [x] 7.7 Run `bun x tsc --noEmit`, `bun test tests` and `openspec validate --all --strict`; verify all pass and the stage-05 regression tests still pass.
 
 ## Criterion coverage
 

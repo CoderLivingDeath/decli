@@ -5,6 +5,7 @@ export {
   loadWorkflow,
   parseWorkflow,
   prepareWorkflow,
+  canonicalDigest,
   resolveCommand,
   validateStepInputs,
   workflowDigest,

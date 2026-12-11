@@ -359,9 +359,12 @@ export async function loadWorkflow(workflowPath: string): Promise<WorkflowDefini
 }
 
 /** Проверяет конфиги, команды и входы всех шагов; ничего не исполняет. */
-export async function prepareWorkflow(workflowPath: string): Promise<WorkflowPlan> {
+export async function prepareWorkflow(
+  workflowPath: string,
+  parsed?: WorkflowDefinition,
+): Promise<WorkflowPlan> {
   const absolute = resolve(workflowPath);
-  const definition = await loadWorkflow(absolute);
+  const definition = parsed ?? (await loadWorkflow(absolute));
   const directory = dirname(absolute);
   const configCache = new Map<string, CliConfig>();
   const configs = new Map<string, CliConfig>();
@@ -503,7 +506,12 @@ export function validateStepInputs(step: WorkflowStep, command: CommandSpec): vo
 
 /** Канонический SHA-256 документа workflow для проверки resume. */
 export function workflowDigest(definition: WorkflowDefinition): string {
-  return `sha256:${createHash("sha256").update(canonicalJson(definition)).digest("hex")}`;
+  return canonicalDigest(definition);
+}
+
+/** Канонический SHA-256 любого JSON-значения; адаптивный документ хэшируется целиком. */
+export function canonicalDigest(value: unknown): string {
+  return `sha256:${createHash("sha256").update(canonicalJson(value)).digest("hex")}`;
 }
 
 function canonicalJson(value: unknown): string {

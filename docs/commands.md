@@ -102,6 +102,38 @@ decli workflow resume ./workflow.json --run 0f5c2b1e-...
 | `1` | Шаг завершился с ненулевым кодом; следующие шаги не запускались |
 | `2` | Неверный workflow, команда, зависимость или ссылка, неизвестный run, несовместимое состояние |
 
+## Adaptive generation
+
+Адаптивный документ — тот же workflow-документ с обязательным блоком `generation`. После каждого успешного шага клиент отправляет один запрос настроенному генератору и выполняет предложенный шаг, пока генератор не ответит `stop` или не будет достигнут `maxSteps`.
+
+```json
+{
+  "specVersion": 1,
+  "name": "release",
+  "config": "./cli.json",
+  "steps": [{ "id": "inspect", "command": "status" }],
+  "generation": {
+    "adapter": "http",
+    "endpoint": "https://generator.example/v1/next-step",
+    "tokenEnv": "DECLI_GENERATION_TOKEN",
+    "timeoutMs": 30000,
+    "maxSteps": 8
+  }
+}
+```
+
+- Блок и сам документ строгие: неизвестные поля — ошибка загрузки (`2`). Документ без `generation` остаётся статическим workflow.
+- `adapter` в MVP только `"http"`. `endpoint` обязателен и должен быть абсолютным URL; HTTPS обязателен вне loopback, plain HTTP разрешён только для `localhost`, `127.0.0.1` и `::1`.
+- `timeoutMs` — целое `1000..300000`, по умолчанию `30000`; `maxSteps` — целое `1..64`, по умолчанию `8` и считает только сгенерированные шаги. Достижение лимита завершает запуск с причиной `max-steps`.
+- `tokenEnv` необязателен и должен совпадать с `^[A-Z_][A-Z0-9_]*$`. Токен читается из env при каждом запросе и уходит только в заголовке `authorization`; `DECLI_TOKEN`, `DECLI_ADMIN_TOKEN`, `DECLI_SIGNING_KEY` и `DECLI_PRIVATE_KEY` запрещены.
+- Запрос — JSON с `protocolVersion: 1`, `runId`, нормализованным `workflow` (имя, канонический digest, id/command/source объявленных шагов), каталогом `commands`, `history`, `lastResult`, `remainingSteps` и `limits`. Пути конфигов, значения статических входов, env, cwd и абсолютные пути не отправляются.
+- Ответ — строго `{"protocolVersion":1,"decision":"step","step":{...}}` или `{"protocolVersion":1,"decision":"stop","reason"?}`. Свободный текст, `status`, селекторы ревизии и неизвестные поля отклоняются; завершение шага определяется только локальным exit code.
+- Транспорт: один `POST` с `content-type: application/json`, `accept: application/json`, `redirect: "error"` и `AbortSignal.timeout`. Повторов нет. Non-2xx, timeout, сетевая ошибка, не-JSON content type, тело больше 256 KiB и битый JSON — ошибка generation.
+- Предложенный шаг проверяется теми же правилами, что и объявленный (id, команда, аргументы, опции, зависимости и `${steps.<id>.<field>}`), и тем же закреплённым снимком конфига. Изменение документа или конфига во время запуска отклоняет шаг.
+- Вывод завершённых шагов уходит на endpoint: каждый поток обрезается до 16 KiB, весь запрос — до 1 MiB (сначала обрезаются самые старые выводы). Редактирования секретов в выводе нет — не включайте generation для workflow, чей вывод нельзя отправлять.
+- Отчёт: строка на шаг (`declared`/`generated`, статус, exit code), затем строка с именем workflow, run id, статусом и причиной остановки; при сбое generation печатается его kind без токена и тела ответа.
+- `decli workflow resume` адаптивный документ не продолжает (exit `2`); adaptive resume отложен. Публичный API: `runAdaptiveWorkflow`, `HttpGenerationAdapter` и `createAdapter` из `decli/generation`.
+
 ## Сборка и валидация
 
 | Команда | Назначение |

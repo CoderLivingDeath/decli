@@ -1,0 +1,3 @@
+[
+  { "id": "inspect", "command": "record", "args": { "label": "inspect" } }
+]

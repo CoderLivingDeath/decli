@@ -119,7 +119,7 @@ async function runStdio(text: string): Promise<StreamEvent[]> {
   const assembler = new Assembler();
 
   await transport.read(async (value, line) => {
-    for (const result of assembler.accept(value, { position: line }).results) {
+    for (const result of (await assembler.accept(value, { position: line })).results) {
       await transport.write(result);
     }
   });
@@ -135,7 +135,7 @@ async function runHttp(text: string): Promise<StreamEvent[]> {
   const assembler = new Assembler();
   const response = handleStreamRequest(request(text), {
     async onEvent(value, line, session) {
-      for (const result of assembler.accept(value, { position: line }).results) {
+      for (const result of (await assembler.accept(value, { position: line })).results) {
         await session.write(result);
       }
     },
@@ -394,7 +394,7 @@ describe("http transport server", () => {
       fetch: (request) =>
         handleStreamRequest(request, {
           async onEvent(value, line, session) {
-            for (const result of assembler.accept(value, { position: line }).results) {
+            for (const result of (await assembler.accept(value, { position: line })).results) {
               await session.write(result);
             }
           },
@@ -422,7 +422,7 @@ describe("http transport server", () => {
         "stream.summary",
       ]);
       expect(events.at(-1)?.payload).toMatchObject({
-        commands: [{ commandId: "status", revision: "status@1" }],
+        commands: [{ commandId: "status", revision: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) }],
         pending: [],
       });
     } finally {
@@ -446,7 +446,7 @@ describe("transport parity", () => {
         type: "command.committed",
         id: "command.committed-2",
         replyTo: "commit-1",
-        payload: { commandId: "status", name: "status", revision: "status@1" },
+        payload: { commandId: "status", name: "status", revision: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) },
       },
     ]);
 
@@ -455,10 +455,10 @@ describe("transport parity", () => {
 
     const payload = summary?.payload as SummaryPayload;
     expect(payload.commands).toEqual([
-      { commandId: "status", name: "status", revision: "status@1" },
+      { commandId: "status", name: "status", revision: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) },
     ]);
     expect(payload.revisions).toEqual([
-      { commandId: "status", revision: "status@1" },
+      { commandId: "status", revision: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) },
     ]);
     expect(payload.pending).toEqual([]);
   });

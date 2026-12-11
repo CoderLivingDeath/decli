@@ -154,18 +154,7 @@ async function verifySignature(
   throw new HttpError(422, "invalid_signature", "no trusted signature verifies the manifest digest");
 }
 
-export async function verifyPackage(
-  bytes: Uint8Array,
-  trustedKeys: Record<string, Uint8Array>,
-): Promise<VerifiedPackage> {
-  let archive: Bun.Archive;
-  try {
-    archive = new Bun.Archive(bytes);
-  } catch {
-    throw new HttpError(400, "invalid_archive", "body is not a readable tar or tar.gz archive");
-  }
-
-  const files = await archive.files();
+async function readManifest(files: Map<string, File>): Promise<PackageManifest> {
   const manifestFile = files.get("manifest.json");
   if (manifestFile === undefined) {
     throw new HttpError(400, "invalid_archive", "archive has no root manifest.json");
@@ -178,7 +167,32 @@ export async function verifyPackage(
     throw new HttpError(400, "invalid_manifest", "manifest.json is not valid JSON");
   }
 
-  const manifest = parseManifest(rawManifest);
+  return parseManifest(rawManifest);
+}
+
+export async function archiveManifestDigest(bytes: Uint8Array): Promise<string> {
+  let archive: Bun.Archive;
+  try {
+    archive = new Bun.Archive(bytes);
+  } catch {
+    throw new HttpError(400, "invalid_archive", "body is not a readable tar or tar.gz archive");
+  }
+  return manifestDigest(await readManifest(await archive.files()));
+}
+
+export async function verifyPackage(
+  bytes: Uint8Array,
+  trustedKeys: Record<string, Uint8Array>,
+): Promise<VerifiedPackage> {
+  let archive: Bun.Archive;
+  try {
+    archive = new Bun.Archive(bytes);
+  } catch {
+    throw new HttpError(400, "invalid_archive", "body is not a readable tar or tar.gz archive");
+  }
+
+  const files = await archive.files();
+  const manifest = await readManifest(files);
 
   for (const entry of manifest.files) {
     const file = files.get(entry.path);

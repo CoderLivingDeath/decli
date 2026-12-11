@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { normalizePermissions } from "./auth";
+import type { StorageConfig } from "./store";
 
 export interface OidcConfig {
   issuer: string;
@@ -16,6 +17,7 @@ export interface RegistryConfig {
   port: number;
   maxPackageBytes: number;
   oidc?: OidcConfig;
+  storage?: StorageConfig;
 }
 
 export interface LoadConfigOptions {
@@ -58,6 +60,38 @@ function parseTrustedKeys(raw: string | undefined): Record<string, Uint8Array> {
     keys[keyId] = new Uint8Array(bytes);
   }
   return keys;
+}
+
+function optional(env: Record<string, string | undefined>, name: string): string | undefined {
+  const value = env[name]?.trim();
+  return value === undefined || value === "" ? undefined : value;
+}
+
+export function parseStorage(env: Record<string, string | undefined>): StorageConfig {
+  const kind = (optional(env, "DECLI_STORAGE") ?? "local").toLowerCase();
+  if (kind === "local") {
+    return { kind: "local" };
+  }
+  if (kind !== "s3") {
+    throw new Error("DECLI_STORAGE must be local or s3");
+  }
+
+  const bucket = required(env, "DECLI_S3_BUCKET");
+  const accessKeyId = optional(env, "DECLI_S3_ACCESS_KEY_ID");
+  const secretAccessKey = optional(env, "DECLI_S3_SECRET_ACCESS_KEY");
+  if ((accessKeyId === undefined) !== (secretAccessKey === undefined)) {
+    throw new Error("DECLI_S3_ACCESS_KEY_ID and DECLI_S3_SECRET_ACCESS_KEY must be set together");
+  }
+
+  return {
+    kind: "s3",
+    bucket,
+    endpoint: optional(env, "DECLI_S3_ENDPOINT"),
+    region: optional(env, "DECLI_S3_REGION"),
+    accessKeyId,
+    secretAccessKey,
+    sessionToken: optional(env, "DECLI_S3_SESSION_TOKEN"),
+  };
 }
 
 function parseOidc(env: Record<string, string | undefined>): OidcConfig | undefined {
@@ -112,5 +146,6 @@ export function loadConfig(
     port,
     maxPackageBytes,
     oidc: parseOidc(env),
+    storage: parseStorage(env),
   };
 }

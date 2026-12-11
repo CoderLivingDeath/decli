@@ -32,7 +32,11 @@ Tokens are issued for a name and a non-empty set of permissions (`publish`, `adm
 |---|---|---|---|
 | `DATABASE_URL` | yes | — | PostgreSQL connection string |
 | `DECLI_ADMIN_TOKEN` | for the server | — | Bootstrap token with `publish` and `admin` permissions |
-| `DECLI_DATA_DIR` | no | `./data` | Archive blob storage |
+| `DECLI_DATA_DIR` | no | `./data` | Local archive blob storage |
+| `DECLI_STORAGE` | no | `local` | Archive storage backend: `local` or `s3` |
+| `DECLI_S3_BUCKET` | for `s3` | — | S3-compatible bucket for new archives |
+| `DECLI_S3_ENDPOINT`, `DECLI_S3_REGION` | no | — | S3 endpoint and region |
+| `DECLI_S3_ACCESS_KEY_ID`, `DECLI_S3_SECRET_ACCESS_KEY`, `DECLI_S3_SESSION_TOKEN` | no | — | S3 credentials; never logged |
 | `DECLI_TRUSTED_KEYS` | for publishing | `{}` | JSON object `keyId` → base64 raw 32-byte Ed25519 public key |
 | `PORT` | no | `8080` | HTTP port |
 | `DECLI_MAX_PACKAGE_BYTES` | no | `67108864` | Request body limit |
@@ -103,7 +107,7 @@ The archive must be a `tar.gz` with `manifest.json` at the root. The manifest li
 }
 ```
 
-The signed payload is the manifest digest: SHA-256 over canonical JSON with `signatures` and `revision` omitted. The registry stores the archive under `DECLI_DATA_DIR/blobs/<digest>.tar.gz`.
+The signed payload is the manifest digest: SHA-256 over canonical JSON with `signatures` and `revision` omitted. By default the registry stores the archive under `DECLI_DATA_DIR/blobs/<digest>.tar.gz`. With `DECLI_STORAGE=s3` it writes `blobs/<digest>.tar.gz` to `DECLI_S3_BUCKET` and records an `s3://` locator; existing absolute local paths keep working. Downloads verify the archive manifest digest before returning the stored bytes.
 
 ## Tests
 

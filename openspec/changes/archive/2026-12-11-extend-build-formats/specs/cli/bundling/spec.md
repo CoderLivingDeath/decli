@@ -8,6 +8,12 @@
 
 **Migration:** ESM remains the default; existing ESM configurations behave the same.
 
+### Requirement: Rejected build configurations
+
+**Reason:** CJS, deno/neutral, `embedSpec: false`, external source maps and additional asset loaders are now supported, so the old rejection list is obsolete.
+
+**Migration:** Genuinely unsupported combinations (incompatible extension, unknown option, schema failure) remain specification errors; see "Build configuration validation".
+
 ## ADDED Requirements
 
 ### Requirement: ESM and CJS output
@@ -79,6 +85,20 @@ The build SHALL support `legalComments: "none" | "inline" | "eof"`. `none` SHALL
 - **WHEN** a handler contains a `/*! ... */` comment and each mode is built
 - **THEN** `none` removes it, `inline` keeps it in place and `eof` places it at the end
 
+### Requirement: Build configuration validation
+
+The build SHALL reject an incompatible format and output extension, an unknown option or a configuration that fails the schema with a specification error and exit code `2`. It SHALL NOT silently ignore a value it cannot honour.
+
+#### Scenario: Incompatible extension is rejected
+
+- **WHEN** the configuration selects a format that does not match the output extension
+- **THEN** the build stops with a specification error and writes no output
+
+#### Scenario: Unknown option is rejected
+
+- **WHEN** the configuration contains a value the build cannot honour
+- **THEN** the build stops with a specification error and writes no output
+
 ## MODIFIED Requirements
 
 ### Requirement: Supported build options
@@ -95,11 +115,3 @@ The build SHALL support ESM and CJS, `platform: "node" | "bun" | "deno" | "neutr
 - **WHEN** an extension is mapped to the `text` loader and imported
 - **THEN** the bundle embeds the file contents as a string
 
-### Requirement: Rejected build configurations
-
-The build SHALL reject an incompatible format and output extension, an unknown option or a configuration that fails the schema with a specification error and exit code `2`. It SHALL NOT silently ignore a value it cannot honour.
-
-#### Scenario: Unknown option is rejected
-
-- **WHEN** the configuration contains a value the build cannot honour
-- **THEN** the build stops with a specification error and writes no output

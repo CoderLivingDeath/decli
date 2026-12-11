@@ -27,7 +27,7 @@
 | 02 | Registry & Client | реализован (MVP) | Установка, запуск и публикация пакетов |
 | 03 | Web Interfaces | реализован | Клиентский и серверный веб-интерфейсы |
 | 04 | Streaming Runtime | реализован | Потоковое создание и ревизии команд |
-| 05 | Workflow Engine | план | Поэтапное исполнение с сохранением состояния |
+| 05 | Workflow Engine | реализован | Поэтапное исполнение с сохранением состояния |
 | 06 | Adaptive Generation | план | Генерация следующего шага по результату |
 | 07 | Extended Distribution | план | CBOR, YAML, XML SFC, дополнительные транспорты |
 
@@ -169,6 +169,8 @@ flowchart LR
 
 ### Этап 05. Workflow Engine
 
+**Статус:** реализован (`packages/workflow`); нормативные спеки зафиксированы изменением `add-workflow-engine`.
+
 **MVP:**
 
 - Линейный граф шагов с сохранением состояния.
@@ -183,10 +185,10 @@ flowchart LR
 
 **Критерии завершения:**
 
-- [ ] Workflow из трёх шагов выполняется последовательно и сохраняет состояние после каждого шага.
-- [ ] Прерванный workflow продолжается с последнего завершённого шага.
-- [ ] Неуспешный шаг останавливает workflow и возвращает его результат.
-- [ ] Состояние workflow не смешивается между разными запусками.
+- [x] Workflow из трёх шагов выполняется последовательно и сохраняет состояние после каждого шага.
+- [x] Прерванный workflow продолжается с последнего завершённого шага.
+- [x] Неуспешный шаг останавливает workflow и возвращает его результат.
+- [x] Состояние workflow не смешивается между разными запусками.
 
 ### Этап 06. Adaptive Generation
 
@@ -242,7 +244,7 @@ flowchart LR
 | 03 | `add-client-web-ui` | `web/client-ui`, `web/forms` | архив |
 | 03 | `add-server-web-ui` | `web/server-ui`, `web/package-admin` | архив |
 | 04 | `add-streaming-protocol` | `streaming/events`, `streaming/assembler`, `streaming/revisions` | архив |
-| 05 | `add-workflow-engine` | `workflow/steps`, `workflow/state` | план |
+| 05 | `add-workflow-engine` | `workflow/steps`, `workflow/state` | архив |
 | 06 | `add-adaptive-generation` | `generation/next-step`, `generation/ai-adapter` | план |
 | 07 | `add-extended-codecs` | `streaming/cbor`, `streaming/yaml`, `streaming/events`, `distribution/xml-sfc`, `cli/config` | план |
 

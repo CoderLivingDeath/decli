@@ -25,6 +25,7 @@ import {
 import { publishPackage } from "../src/publish";
 import type { RegistryConfig } from "../src/config";
 import { createSignedPackage } from "./fixtures";
+import { startS3Stub } from "./s3-stub";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describeDb = databaseUrl === undefined ? describe.skip : describe;
@@ -95,6 +96,78 @@ describeDb("registry with PostgreSQL", () => {
     const archive = await getArchivePath(sql, "infra", "1.2.0");
     expect(archive?.digest).toBe(fixture.digest);
     expect(await Bun.file(archive!.path).exists()).toBe(true);
+  });
+
+  test("stores S3 archives and downloads identical bytes", async () => {
+    const stub = startS3Stub();
+    try {
+      const fixture = await createSignedPackage({
+        keyId: "s3-key",
+        name: "s3pkg",
+        version: "1.0.0",
+      });
+      const s3Config: RegistryConfig = {
+        ...configFor(fixture),
+        storage: {
+          kind: "s3",
+          bucket: stub.bucket,
+          endpoint: stub.endpoint,
+          region: "us-east-1",
+          accessKeyId: "test-id",
+          secretAccessKey: "test-secret",
+        },
+      };
+
+      await publishPackage(sql, s3Config, fixture.bytes);
+      const stored = await getArchivePath(sql, "s3pkg", "1.0.0");
+      expect(stored?.path).toBe(`s3://${stub.bucket}/blobs/${fixture.digest}.tar.gz`);
+      expect(stub.objects.get(`blobs/${fixture.digest}.tar.gz`)).toEqual(fixture.bytes);
+
+      const handler = createRegistryHandler({ sql, config: s3Config });
+      const response = await handler(
+        new Request("http://registry/v1/packages/s3pkg/1.0.0/download"),
+      );
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/gzip");
+      expect(response.headers.get("x-decli-digest")).toBe(fixture.digest);
+      expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([...fixture.bytes]);
+    } finally {
+      stub.stop();
+    }
+  });
+
+  test("serves existing local archives after switching to S3", async () => {
+    const fixture = await createSignedPackage({
+      keyId: "legacy-key",
+      name: "legacy",
+      version: "1.0.0",
+    });
+    await publishPackage(sql, configFor(fixture), fixture.bytes);
+
+    const stub = startS3Stub();
+    try {
+      const handler = createRegistryHandler({
+        sql,
+        config: {
+          ...configFor(fixture),
+          storage: {
+            kind: "s3",
+            bucket: stub.bucket,
+            endpoint: stub.endpoint,
+            region: "us-east-1",
+            accessKeyId: "test-id",
+            secretAccessKey: "test-secret",
+          },
+        },
+      });
+      const response = await handler(
+        new Request("http://registry/v1/packages/legacy/1.0.0/download"),
+      );
+      expect(response.status).toBe(200);
+      expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([...fixture.bytes]);
+    } finally {
+      stub.stop();
+    }
   });
 
   test("searches by substring", async () => {

@@ -42,7 +42,7 @@ async function checkHealth(): Promise<void> {
   }
 }
 
-async function buildPackage(): Promise<{ bytes: Uint8Array; name: string }> {
+async function buildPackage(): Promise<{ bytes: Uint8Array; name: string; digest: string }> {
   const key = JSON.parse(await Bun.file(keyFile).text()) as {
     keyId: string;
     privateKey: string;
@@ -97,7 +97,7 @@ async function buildPackage(): Promise<{ bytes: Uint8Array; name: string }> {
     { "manifest.json": JSON.stringify(manifest), "cli.json": content },
     { compress: "gzip" },
   );
-  return { bytes: new Uint8Array(await archive.bytes()), name };
+  return { bytes: new Uint8Array(await archive.bytes()), name, digest };
 }
 
 async function publishAndSearch(): Promise<void> {
@@ -133,6 +133,24 @@ async function publishAndSearch(): Promise<void> {
   );
   if (!detail.ok) {
     fail("detail", `status ${detail.status}`);
+  }
+
+  const download = await request(
+    "download",
+    `${baseUrl}/v1/packages/${encodeURIComponent(pkg.name)}/0.0.1/download`,
+  );
+  if (!download.ok) {
+    fail("download", `status ${download.status}`);
+  }
+  if (download.headers.get("x-decli-digest") !== pkg.digest) {
+    fail("download", "digest header does not match the published manifest digest");
+  }
+  const downloaded = new Uint8Array(await download.arrayBuffer());
+  if (
+    downloaded.byteLength !== pkg.bytes.byteLength ||
+    !downloaded.every((byte, index) => byte === pkg.bytes[index])
+  ) {
+    fail("download", "downloaded archive bytes differ from the published archive");
   }
 }
 

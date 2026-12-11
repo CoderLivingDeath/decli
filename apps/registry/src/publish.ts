@@ -2,7 +2,7 @@ import type { RegistryConfig } from "./config";
 import type { Database } from "./db";
 import { HttpError, isUniqueViolation } from "./errors";
 import { verifyPackage } from "./package";
-import { saveBlob } from "./store";
+import { createArchiveStorage } from "./store";
 
 export interface PublishedPackage {
   name: string;
@@ -17,7 +17,10 @@ export async function publishPackage(
   bytes: Uint8Array,
 ): Promise<PublishedPackage> {
   const verified = await verifyPackage(bytes, config.trustedKeys);
-  const archivePath = await saveBlob(config.dataDir, verified.digest, bytes);
+  const archivePath = await createArchiveStorage(config.dataDir, config.storage).save(
+    verified.digest,
+    bytes,
+  );
   const description = verified.manifest.description ?? "";
 
   try {

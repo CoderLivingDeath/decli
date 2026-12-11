@@ -22,8 +22,9 @@ import {
 import type { RegistryConfig } from "./config";
 import { checkDatabase, migrationsCurrent, type Database } from "./db";
 import { HttpError } from "./errors";
+import { archiveManifestDigest } from "./package";
 import { publishPackage } from "./publish";
-import { canWriteDataDir } from "./store";
+import { createArchiveStorage } from "./store";
 import { handleWeb } from "./web";
 
 export interface RegistryContext {
@@ -47,7 +48,10 @@ async function ready(context: RegistryContext): Promise<Response> {
   try {
     await checkDatabase(context.sql);
     const current = await migrationsCurrent(context.sql);
-    const writable = await canWriteDataDir(context.config.dataDir);
+    const writable = await createArchiveStorage(
+      context.config.dataDir,
+      context.config.storage,
+    ).canWrite();
     if (!current || !writable) {
       return json({ status: "unavailable", reason: current ? "storage" : "migrations" }, 503);
     }
@@ -294,17 +298,39 @@ export function createRegistryHandler(
           404,
         );
       }
-      const file = Bun.file(archive.path);
-      if (!(await file.exists())) {
+      const bytes = await createArchiveStorage(config.dataDir, config.storage).read(
+        archive.path,
+      );
+      if (bytes === null) {
         return json(
           { error: { code: "not_found", message: `archive for ${name}@${version} is missing` } },
           404,
         );
       }
-      return new Response(file, {
+      let actualDigest: string;
+      try {
+        actualDigest = await archiveManifestDigest(bytes);
+      } catch {
+        return json(
+          { error: { code: "archive_corrupt", message: `archive for ${name}@${version} is unreadable` } },
+          500,
+        );
+      }
+      if (actualDigest !== archive.digest) {
+        return json(
+          {
+            error: {
+              code: "archive_digest_mismatch",
+              message: `archive for ${name}@${version} does not match its digest`,
+            },
+          },
+          500,
+        );
+      }
+      return new Response(bytes, {
         headers: {
           "content-type": "application/gzip",
-          "content-length": String(file.size),
+          "content-length": String(bytes.byteLength),
           "x-decli-digest": archive.digest,
           "cache-control": "no-store",
         },

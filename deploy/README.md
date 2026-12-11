@@ -40,6 +40,10 @@ Smoke-проверка (health, readiness, UI, publish, search):
 | `DECLI_REGISTRY_IMAGE`, `DECLI_VERSION` | Pinned image и тег |
 | `REGISTRY_BIND`, `REGISTRY_PORT` | Публикация порта (по умолчанию `127.0.0.1:8080`) |
 | `DECLI_MAX_PACKAGE_BYTES` | Лимит тела пакета |
+| `DECLI_STORAGE` | `local` (по умолчанию) или `s3` |
+| `DECLI_S3_BUCKET` | Бакет для архивов при `DECLI_STORAGE=s3` |
+| `DECLI_S3_ENDPOINT`, `DECLI_S3_REGION` | Endpoint и регион S3-совместимого хранилища |
+| `DECLI_S3_ACCESS_KEY_ID`, `DECLI_S3_SECRET_ACCESS_KEY`, `DECLI_S3_SESSION_TOKEN` | Учётные данные S3; передаются только через env и не логируются |
 | `DECLI_OIDC_ISSUER`, `DECLI_OIDC_CLIENT_ID` | Включают OIDC-провайдер вместо статических токенов (задаются вместе) |
 | `DECLI_OIDC_AUDIENCE`, `DECLI_OIDC_PERMISSIONS` | Ожидаемая audience (по умолчанию client id) и права OIDC-пользователя (по умолчанию `publish`) |
 
@@ -48,7 +52,10 @@ Smoke-проверка (health, readiness, UI, publish, search):
 ## Данные
 
 - `registry-db` — PostgreSQL.
-- `registry-data` — архивы пакетов.
+- `registry-data` — архивы пакетов в режиме `local` (по умолчанию).
+- `DECLI_S3_BUCKET` — архивы, опубликованные после переключения на `s3`.
+
+Режим `s3` пишет новые архивы в бакет (`blobs/<digest>.tar.gz`) и продолжает читать уже опубликованные локальные архивы из `registry-data`. Поэтому включение S3 и откат на `local` не теряют существующие данные; архивы, опубликованные только в S3, при откате требуют доступа к тому же бакету. Секреты S3 не попадают в образ и логи.
 
 Данные переживают `docker compose down` и обновление образа. Полный сброс:
 

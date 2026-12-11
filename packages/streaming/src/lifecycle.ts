@@ -66,6 +66,9 @@ export type AssemblyErrorCode =
   | "dependency_cycle"
   | "dependency_unresolved"
   | "invalid_payload"
+  | "chunk_too_long"
+  | "line_too_long"
+  | "codec_malformed_line"
   | "revision_digest_mismatch"
   | "revision_signature_required"
   | "revision_key_unknown"
@@ -78,6 +81,7 @@ export interface AssemblyErrorDetails {
   readonly commandId?: string;
   readonly expected?: number | string;
   readonly position?: number;
+  readonly line?: number;
 }
 
 /** Ошибка сборки со стабильным кодом из design D10. */

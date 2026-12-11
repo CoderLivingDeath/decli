@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@decli/codecs": "workspace:*",
-    "@decli/protocol": "workspace:*"
+    "@decli/protocol": "workspace:*",
+    "@decli/streaming": "workspace:*"
   }
 }

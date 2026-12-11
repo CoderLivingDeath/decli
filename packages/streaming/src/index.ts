@@ -1,5 +1,6 @@
 export {
   Assembler,
+  MAX_SCRIPT_CHUNK_BYTES,
   type AssemblyAcceptance,
   type AssemblyFinish,
   type AssemblerOptions,

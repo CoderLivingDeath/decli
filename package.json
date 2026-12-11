@@ -9,7 +9,11 @@
   ],
   "main": "./packages/core/src/index.ts",
   "exports": {
-    ".": "./packages/core/src/index.ts"
+    ".": "./packages/core/src/index.ts",
+    "./protocol": "./packages/protocol/src/index.ts",
+    "./streaming": "./packages/streaming/src/index.ts",
+    "./codecs": "./packages/codecs/src/index.ts",
+    "./transports": "./packages/transports/src/index.ts"
   },
   "bin": {
     "decli": "apps/client/src/bin/decli.ts"
@@ -39,8 +43,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@decli/codecs": "workspace:*",
     "@decli/core": "workspace:*",
-    "@decli/schema": "workspace:*"
+    "@decli/protocol": "workspace:*",
+    "@decli/schema": "workspace:*",
+    "@decli/streaming": "workspace:*",
+    "@decli/transports": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "latest",

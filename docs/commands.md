@@ -77,6 +77,79 @@ decli spec/example.json build ./manifest.json --out ./dist
 
 `bun run validate` без файлов печатает usage и завершается с кодом `2`.
 
+## Streaming (библиотека)
+
+Streaming не добавляет CLI-команду и не меняет конфиг: `decli` по-прежнему запускает только описанные в конфиге команды. Поток событий встраивается в хост как библиотека из четырёх пакетов.
+
+| Пакет | Что даёт |
+|---|---|
+| `@decli/protocol` | `StreamEvent`, `StreamHello`, `parseStreamHello`, `StreamSession`, `ReplayGuard`, `ProtocolError` |
+| `@decli/codecs` | `JsonlDecoder` и `encodeJsonl` |
+| `@decli/transports` | `StdioTransport` и `handleStreamRequest` |
+| `@decli/streaming` | `Assembler`, `CommandRegistry`, `RevisionStore`, `DependencyGraph` |
+
+### stdio
+
+```ts
+import { Assembler } from "@decli/streaming";
+import { StdioTransport } from "@decli/transports";
+
+const assembler = new Assembler();
+const transport = new StdioTransport();
+
+await transport.read(async (value, line) => {
+  for (const result of (await assembler.accept(value, { position: line })).results) {
+    await transport.write(result);
+  }
+});
+
+for (const result of assembler.finish().results) {
+  await transport.write(result);
+}
+
+process.exitCode = assembler.exitCode;
+```
+
+Одна сессия на процесс: stdin — события производителя, stdout — только JSONL-результаты, stderr — диагностика. Конец stdin завершает поток.
+
+### HTTP
+
+```ts
+import { Assembler } from "@decli/streaming";
+import { handleStreamRequest } from "@decli/transports";
+
+const assembler = new Assembler();
+
+const server = Bun.serve({
+  fetch: (request) =>
+    handleStreamRequest(request, {
+      async onEvent(value, line, session) {
+        for (const result of (await assembler.accept(value, { position: line })).results) {
+          await session.write(result);
+        }
+      },
+      async onEnd(session) {
+        for (const result of assembler.finish().results) {
+          await session.write(result);
+        }
+      },
+    }),
+});
+```
+
+Ошибку разбора JSONL транспорт отдаёт в `onError`; хост сам формирует по ней `stream.error`.
+
+Контракт запроса:
+
+- `POST /v1/streams` и `Content-Type: application/x-ndjson`.
+- Режим один — `one-way` (заголовок `X-Decli-Stream-Mode` можно не передавать); `duplex` отклоняется.
+- До чтения тела: `404` неизвестный путь, `405` не POST, `415` чужой content type, `400` неподдерживаемый режим или пустое тело. Это JSON-ответы `{ code, message }`.
+- После старта потока ошибки протокола и сборки идут в теле как `stream.error`, последним событием всегда приходит `stream.summary`.
+
+`Assembler` применяет события транзакционно и публикует команду только после `command.commit`. Для help хост берёт `assembler.toCliConfig()`, для запуска — `pinRevision(commandId, "latest")` (или явный `sha256:...`), который проверяет digest и, при политике `require`, подпись.
+
+Успешный поток завершается кодом `0`, отклонение протокола, сборки или проверки — `2`; `1` остаётся за ошибкой хоста или обработчика.
+
 ## Локальный клиентский интерфейс
 
 ```bash

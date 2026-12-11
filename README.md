@@ -18,6 +18,7 @@
 - Хранилища `config`, `env`, `log`, `temp`, `custom` с lifecycle-политиками.
 - Сборка `decli build` в один ESM-файл без исходного конфига.
 - Публичный API для встраивания в другие Bun-приложения.
+- Streaming runtime: JSONL-протокол, сборка команд из событий и ревизии; библиотечные точки входа для stdio и HTTP без отдельной CLI-команды.
 - CLI-валидатор конфигов и хранилищ.
 - Registry на PostgreSQL с публикацией, поиском, токенами и скачиванием пакетов.
 - Клиентские команды `pack`, `publish`, `login`, `search`, `install`, `list`, `uninstall`, `run`, `ui`.
@@ -189,6 +190,10 @@ make clean-logs
 packages/
 ├── schema/       # @decli/schema: загрузка форматов, $include, Zod-схема
 ├── core/         # @decli/core: runtime, storage, build, публичный API
+├── protocol/     # @decli/protocol: конверт событий, handshake, sequence/replay
+├── codecs/       # @decli/codecs: JSONL-кодек
+├── transports/   # @decli/transports: stdio и one-way HTTP
+├── streaming/    # @decli/streaming: assembler, реестр команд, ревизии
 ├── sdk/          # @decli/sdk: дескрипторы команд и маппинг значений в argv
 └── ui-forms/     # @decli/ui-forms: формы из дескрипторов
 
@@ -210,6 +215,6 @@ tests/            # unit/integration тесты
 - Валидаторы и обработчики имеют полные права процесса; sandbox в v1 отсутствует.
 - `decli ui` поднимает loopback-сервер, раздаёт UI-сборку и отдаёт API v1: каталог, дескрипторы команд, install и запуск команд дочерним процессом с выводом и exit code как у `decli run`.
 - Нет разрешения зависимостей между пакетами, сборки мусора и каналов релизов.
-- Streaming runtime, workflow engine и adaptive generation — будущие этапы.
+- Workflow engine и adaptive generation — будущие этапы.
 - TLS и reverse proxy не входят в `deploy/`: наружу публикуется только loopback-порт, для внешнего доступа нужен отдельный прокси.
 - `spec/schema.json` описывает уже раскрытый конфиг: файлы с `$include` проверяйте через `bun run validate`.

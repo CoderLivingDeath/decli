@@ -74,6 +74,14 @@
         "@decli/schema": "workspace:*",
       },
     },
+    "packages/streaming": {
+      "name": "@decli/streaming",
+      "version": "0.1.0",
+      "dependencies": {
+        "@decli/protocol": "workspace:*",
+        "@decli/schema": "workspace:*",
+      },
+    },
     "packages/ui-forms": {
       "name": "@decli/ui-forms",
       "version": "0.1.0",
@@ -140,6 +148,8 @@
     "@decli/schema": ["@decli/schema@workspace:packages/schema"],
 
     "@decli/sdk": ["@decli/sdk@workspace:packages/sdk"],
+
+    "@decli/streaming": ["@decli/streaming@workspace:packages/streaming"],
 
     "@decli/ui-forms": ["@decli/ui-forms@workspace:packages/ui-forms"],
 

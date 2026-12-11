@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { manifestDigest, sha256Hex } from "../src/crypto";
-import { hashToken, normalizePermissions } from "../src/auth";
+import { hashToken, normalizeGroupName, normalizePermissions } from "../src/auth";
 import { parseManifest, verifyPackage } from "../src/package";
 import type { PackageManifest } from "../src/package";
 import { createSignedPackage } from "./fixtures";
@@ -52,6 +52,18 @@ describe("token permissions", () => {
     expect(normalizePermissions("publish")).toBeNull();
     expect(normalizePermissions(["root"])).toBeNull();
     expect(normalizePermissions(["publish", 1])).toBeNull();
+  });
+});
+
+describe("group names", () => {
+  test("trims valid names and rejects unsafe shapes", () => {
+    expect(normalizeGroupName(" publishers ")).toBe("publishers");
+    expect(normalizeGroupName("ci-2")).toBe("ci-2");
+    expect(normalizeGroupName("")).toBeNull();
+    expect(normalizeGroupName("two words")).toBeNull();
+    expect(normalizeGroupName("../admin")).toBeNull();
+    expect(normalizeGroupName("a".repeat(65))).toBeNull();
+    expect(normalizeGroupName(1)).toBeNull();
   });
 });
 

@@ -17,13 +17,14 @@ The server exposes a server-rendered interface at `/ui`:
 - token login and logout;
 - archive upload for publishers with the `publish` permission;
 - package visibility and version hiding for tokens with the `admin` permission;
-- issuing API tokens and revoking them for administrators with the `admin` permission.
+- issuing API tokens and revoking them for administrators with the `admin` permission;
+- creating permission groups and assigning or removing them from tokens for administrators.
 
-The bootstrap `DECLI_ADMIN_TOKEN` receives both `publish` and `admin`. Anonymous users can inspect public packages. Internal packages require any valid token for metadata and downloads. Hiding a version removes it from `latest` resolution but keeps exact `name@version` installs working.
+The bootstrap `DECLI_ADMIN_TOKEN` receives both `publish` and `admin` and is assigned the `admins` group. Anonymous users can inspect public packages. Internal packages require any valid token for metadata and downloads. Hiding a version removes it from `latest` resolution but keeps exact `name@version` installs working.
 
 Administrative actions write to `audit_log`; released versions cannot be deleted.
 
-Tokens are issued for a name and a non-empty set of permissions (`publish`, `admin`). The server stores only the SHA-256 hash of a token and returns the raw value exactly once, at issuance. Revoked tokens stop authenticating with `401`; the bootstrap token stays idempotent, so a restart re-enables it if it was revoked.
+Tokens are issued for a name and a non-empty set of permissions (`publish`, `admin`). A token's effective permissions are its legacy permissions plus the permissions of every group assigned to it. The server stores only the SHA-256 hash of a token and returns the raw value exactly once, at issuance. Revoked tokens stop authenticating with `401`; the bootstrap token stays idempotent, so a restart re-enables it if it was revoked.
 
 ## Environment
 
@@ -69,7 +70,26 @@ curl -X POST http://127.0.0.1:8080/v1/tokens/2/revoke \
   -H "Authorization: Bearer $DECLI_ADMIN_TOKEN"
 ```
 
-`POST /v1/tokens` returns the raw token once; `GET /v1/tokens` lists names, permissions and revocation state without raw values or hashes. `POST /v1/tokens/{id}/revoke` accepts a repeated call and marks the token revoked. The same operations are available at `/ui/tokens` for signed-in administrators.
+`POST /v1/tokens` returns the raw token once; `GET /v1/tokens` lists names, permissions, groups and revocation state without raw values or hashes. `POST /v1/tokens/{id}/revoke` accepts a repeated call and marks the token revoked. The same operations are available at `/ui/tokens` for signed-in administrators.
+
+Permission groups are managed by an administrator token:
+
+```bash
+curl -X POST http://127.0.0.1:8080/v1/groups \
+  -H "Authorization: Bearer $DECLI_ADMIN_TOKEN" \
+  -H "content-type: application/json" \
+  -d '{"name":"publishers","permissions":["publish"]}'
+curl http://127.0.0.1:8080/v1/groups \
+  -H "Authorization: Bearer $DECLI_ADMIN_TOKEN"
+curl -X POST http://127.0.0.1:8080/v1/tokens/2/groups \
+  -H "Authorization: Bearer $DECLI_ADMIN_TOKEN" \
+  -H "content-type: application/json" \
+  -d '{"group":"publishers"}'
+curl -X POST http://127.0.0.1:8080/v1/tokens/2/groups/publishers/remove \
+  -H "Authorization: Bearer $DECLI_ADMIN_TOKEN"
+```
+
+A token's effective permissions are the union of its legacy `permissions` and the permissions of its groups. Group names are 1-64 characters of letters, digits, dot, dash or underscore; creating a duplicate group returns `409`. The same operations are available at `/ui/groups`.
 
 ## Package verification
 
@@ -93,7 +113,7 @@ Unit and web-rendering tests do not need a database:
 bun test apps/registry/tests/unit.test.ts apps/registry/tests/web.test.ts
 ```
 
-PostgreSQL integration tests cover publication, visibility, hidden versions, audit and HTTP/UI routes. They require `DATABASE_URL` and are skipped without it:
+PostgreSQL integration tests cover publication, visibility, hidden versions, audit, token groups, effective permissions and HTTP/UI routes. They require `DATABASE_URL` and are skipped without it:
 
 ```bash
 DATABASE_URL=postgres://user:pass@host:5432/decli_registry \

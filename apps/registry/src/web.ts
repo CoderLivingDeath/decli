@@ -1,7 +1,7 @@
 import {
   assignTokenGroup,
-  authenticate,
   createGroup,
+  createTokenProvider,
   hasPermission,
   issueToken,
   listGroups,
@@ -10,6 +10,7 @@ import {
   normalizePermissions,
   removeTokenGroup,
   revokeToken,
+  type AuthProvider,
   type GroupSummary,
   type IssuedToken,
   type TokenSummary,
@@ -41,6 +42,7 @@ export interface WebSession {
 export interface WebContext {
   sql: Database;
   config: RegistryConfig;
+  auth?: AuthProvider;
 }
 
 export interface CataloguePageData {
@@ -488,12 +490,15 @@ function clearSessionCookie(secure: boolean): string {
   return `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secure ? "; Secure" : ""}`;
 }
 
-async function currentSession(request: Request, sql: Database): Promise<WebSession | null> {
+async function currentSession(
+  request: Request,
+  auth: AuthProvider,
+): Promise<WebSession | null> {
   const raw = readCookie(request.headers.get("cookie"), COOKIE_NAME);
   if (raw === undefined) {
     return null;
   }
-  const token = await authenticate(sql, `Bearer ${raw}`);
+  const token = await auth.authenticate(`Bearer ${raw}`);
   if (token === null) {
     return null;
   }
@@ -531,7 +536,8 @@ export async function handleWeb(request: Request, context: WebContext): Promise<
     .split("/")
     .filter((segment) => segment.length > 0)
     .map((segment) => decodeURIComponent(segment));
-  const session = await currentSession(request, context.sql);
+  const auth = context.auth ?? createTokenProvider(context.sql);
+  const session = await currentSession(request, auth);
   const secure = isSecure(request);
 
   if (segments.length === 1) {
@@ -556,7 +562,7 @@ export async function handleWeb(request: Request, context: WebContext): Promise<
       if (typeof token !== "string" || token.length === 0) {
         return html(renderLoginPage({ session, next, error: "token is required" }), 401);
       }
-      const authenticated = await authenticate(context.sql, `Bearer ${token}`);
+      const authenticated = await auth.authenticate(`Bearer ${token}`);
       if (authenticated === null) {
         return html(renderLoginPage({ session, next, error: "invalid or revoked token" }), 401);
       }

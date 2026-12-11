@@ -1,7 +1,7 @@
 import {
   assignTokenGroup,
-  authenticate,
   createGroup,
+  createTokenProvider,
   hasPermission,
   issueToken,
   listGroups,
@@ -10,6 +10,7 @@ import {
   normalizePermissions,
   removeTokenGroup,
   revokeToken,
+  type AuthProvider,
   type AuthToken,
 } from "./auth";
 import {
@@ -28,6 +29,7 @@ import { handleWeb } from "./web";
 export interface RegistryContext {
   sql: Database;
   config: RegistryConfig;
+  auth?: AuthProvider;
 }
 
 function json(data: unknown, status = 200): Response {
@@ -59,6 +61,7 @@ export function createRegistryHandler(
   context: RegistryContext,
 ): (request: Request) => Promise<Response> {
   const { sql, config } = context;
+  const auth = context.auth ?? createTokenProvider(sql);
 
   async function jsonBody(request: Request): Promise<Record<string, unknown> | null> {
     try {
@@ -72,7 +75,7 @@ export function createRegistryHandler(
   }
 
   async function requireAdmin(request: Request): Promise<AuthToken | Response> {
-    const token = await authenticate(sql, request.headers.get("authorization"));
+    const token = await auth.authenticate(request.headers.get("authorization"));
     if (token === null) {
       return json({ error: { code: "unauthorized", message: "missing or invalid token" } }, 401);
     }
@@ -97,7 +100,7 @@ export function createRegistryHandler(
       return ready(context);
     }
 
-    const web = await handleWeb(request, { sql, config });
+    const web = await handleWeb(request, { sql, config, auth });
     if (web !== null) {
       return web;
     }
@@ -248,7 +251,7 @@ export function createRegistryHandler(
 
     if (request.method === "GET" && segments.length === 2) {
       const query = url.searchParams.get("q") ?? "";
-      const token = await authenticate(sql, request.headers.get("authorization"));
+      const token = await auth.authenticate(request.headers.get("authorization"));
       return json({
         packages: await listPackages(sql, query, { includeInternal: token !== null }),
       });
@@ -256,7 +259,7 @@ export function createRegistryHandler(
 
     if (request.method === "GET" && segments.length === 3) {
       const name = segments[2]!;
-      const token = await authenticate(sql, request.headers.get("authorization"));
+      const token = await auth.authenticate(request.headers.get("authorization"));
       const details = await getPackage(sql, name, { includeInternal: token !== null });
       if (details === null) {
         return json({ error: { code: "not_found", message: `package ${name} not found` } }, 404);
@@ -267,7 +270,7 @@ export function createRegistryHandler(
     if (request.method === "GET" && segments.length === 4) {
       const name = segments[2]!;
       const version = segments[3]!;
-      const token = await authenticate(sql, request.headers.get("authorization"));
+      const token = await auth.authenticate(request.headers.get("authorization"));
       const details = await getVersion(sql, name, version, { includeInternal: token !== null });
       if (details === null) {
         return json(
@@ -281,7 +284,7 @@ export function createRegistryHandler(
     if (request.method === "GET" && segments.length === 5 && segments[4] === "download") {
       const name = segments[2]!;
       const version = segments[3]!;
-      const token = await authenticate(sql, request.headers.get("authorization"));
+      const token = await auth.authenticate(request.headers.get("authorization"));
       const archive = await getArchivePath(sql, name, version, {
         includeInternal: token !== null,
       });
@@ -309,7 +312,7 @@ export function createRegistryHandler(
     }
 
     if (request.method === "POST" && segments.length === 2) {
-      const token = await authenticate(sql, request.headers.get("authorization"));
+      const token = await auth.authenticate(request.headers.get("authorization"));
       if (token === null) {
         return json({ error: { code: "unauthorized", message: "missing or invalid token" } }, 401);
       }

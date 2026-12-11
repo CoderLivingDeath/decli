@@ -119,12 +119,15 @@ flowchart LR
 - Server Web UI (реализован server-rendered в `apps/registry`): каталог пакетов, просмотр публикаций, форма публикации и управление видимостью версий.
 - Общие `ui-kit` и `ui-forms` (целевая архитектура; для текущего Server UI не выделялись).
 
+**Закрыто после MVP** (изменение `close-stage-03-deferred`):
+
+- Предзагрузка UI при установке клиента: `decli install` кеширует совместимую сборку, поэтому первый офлайн-запуск `decli ui` работает без источника.
+- Экраны аудита в server UI: `/ui/audit` показывает действия администраторов с фильтром по пакету.
+
 **Отложено:**
 
-- Предзагрузка UI при установке клиента (первый офлайн-запуск) — после MVP этапа 03.
-- Редактор конфигураций и TypeScript — после MVP этапа 03.
-- Экраны аудита — после MVP этапа 03.
-- Конструктор форм — после MVP этапа 03.
+- Редактор конфигураций и TypeScript — после этапа 07, изменение `add-config-editor`.
+- Конструктор форм — после этапа 07, изменение `add-form-designer`.
 
 **Критерии завершения:**
 
@@ -247,6 +250,7 @@ flowchart LR
 | 02 | `add-workspace-layout` | без новых способностей (механический перенос) | архив |
 | 03 | `add-client-web-ui` | `web/client-ui`, `web/forms` | архив |
 | 03 | `add-server-web-ui` | `web/server-ui`, `web/package-admin` | архив |
+| 03 | `close-stage-03-deferred` | `web/client-ui`, `web/package-admin` | архив |
 | 04 | `add-streaming-protocol` | `streaming/events`, `streaming/assembler`, `streaming/revisions` | архив |
 | 05 | `add-workflow-engine` | `workflow/steps`, `workflow/state` | архив |
 | 06 | `add-adaptive-generation` | `generation/next-step`, `generation/ai-adapter` | архив |
@@ -300,6 +304,8 @@ decli ./run greet World        # конфиг с именем run, а не пл�
 | Задача | Когда | Изменение |
 |---|---|---|
 | Изоляция недоверенного кода (sandbox): ограничение ФС, сети, процессов и ресурсов для handler'ов | после этапа 07 | `add-execution-sandbox` |
+| Редактор конфигураций и TypeScript в client UI: просмотр и правка JSON/TOML/YAML/TS-конфигов и handler-модулей без терминала | после этапа 07 | `add-config-editor` |
+| Конструктор форм в client UI: визуальная сборка спецификации команд и опций вместо ручного редактирования конфига | после этапа 07 | `add-form-designer` |
 
 Тестовый стенд платформы не требует отдельного изменения `add-platform-test-harness`: временные app-каталоги, подписанные фикстуры и локальный реестр используются в `tests/platform`, а интеграционные тесты registry — в `apps/registry/tests` и включаются при заданном `DATABASE_URL`.
 

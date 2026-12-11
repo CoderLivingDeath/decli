@@ -18,7 +18,8 @@ The server exposes a server-rendered interface at `/ui`:
 - archive upload for publishers with the `publish` permission;
 - package visibility and version hiding for tokens with the `admin` permission;
 - issuing API tokens and revoking them for administrators with the `admin` permission;
-- creating permission groups and assigning or removing them from tokens for administrators.
+- creating permission groups and assigning or removing them from tokens for administrators;
+- the audit log of administrative actions with a package filter, at `/ui/audit`, for administrators.
 
 The bootstrap `DECLI_ADMIN_TOKEN` receives both `publish` and `admin` and is assigned the `admins` group. Anonymous users can inspect public packages. Internal packages require any valid token for metadata and downloads. Hiding a version removes it from `latest` resolution but keeps exact `name@version` installs working.
 

@@ -150,10 +150,28 @@ async function publishCommand(argv: readonly string[], options: Required<Platfor
   return 0;
 }
 
+// Предзагрузка UI не должна делать установку пакета неуспешной: офлайн-запуск
+// остаётся вопросом кеша, а не целостности пакета.
+async function preloadUiBuild(
+  options: Required<PlatformOptions>,
+  source: string | undefined,
+): Promise<void> {
+  if (source === undefined || source.trim() === "") {
+    return;
+  }
+  try {
+    const build = await resolveUiBuild({ source, env: options.env });
+    options.stdout.write(`UI ${build.manifest.version} cached\n`);
+  } catch (error) {
+    options.stderr.write(`warning: UI preload failed: ${messageOf(error)}\n`);
+  }
+}
+
 async function installFromBytes(
   options: Required<PlatformOptions>,
   bytes: Uint8Array,
   expectedDigest?: string,
+  uiSource?: string,
 ): Promise<number> {
   const trustedKeys = importTrustedKeys(options.env.DECLI_TRUSTED_KEYS);
   const verified = await verifyArchive(bytes, trustedKeys);
@@ -168,23 +186,28 @@ async function installFromBytes(
   try {
     const record = await installArchive(db, home, verified);
     options.stdout.write(`installed ${record.name}@${record.version} ${record.digest}\n`);
-    return 0;
   } finally {
     closeStore(db);
   }
+
+  await preloadUiBuild(options, uiSource ?? options.env.DECLI_UI_SOURCE);
+  return 0;
 }
 
 async function installCommand(argv: readonly string[], options: Required<PlatformOptions>): Promise<number> {
   const args = parseArgs(argv, { booleans: [] });
   const reference = args.positionals[0];
   if (reference === undefined) {
-    throw new UsageError("usage: decli install <archive|name@version> [--registry <url>]");
+    throw new UsageError(
+      "usage: decli install <archive|name@version> [--registry <url>] [--ui-source <url>]",
+    );
   }
 
+  const uiSource = stringFlag(args, "ui-source");
   const localPath = resolve(options.cwd, reference);
   if (existsSync(localPath)) {
     const bytes = new Uint8Array(await Bun.file(localPath).arrayBuffer());
-    return installFromBytes(options, bytes);
+    return installFromBytes(options, bytes, undefined, uiSource);
   }
 
   if (reference.endsWith(".tar.gz") || reference.endsWith(".tgz")) {
@@ -203,7 +226,7 @@ async function installCommand(argv: readonly string[], options: Required<Platfor
       `download digest ${downloaded.digest} does not match registry metadata ${metadata.digest}`,
     );
   }
-  return installFromBytes(options, downloaded.bytes, metadata.digest);
+  return installFromBytes(options, downloaded.bytes, metadata.digest, uiSource);
 }
 
 async function listCommand(_argv: readonly string[], options: Required<PlatformOptions>): Promise<number> {

@@ -17,6 +17,7 @@ import {
   getArchivePath,
   getPackage,
   getVersion,
+  listAudit,
   listPackages,
   recordDeletionAttempt,
   setPackageVisibility,
@@ -315,6 +316,15 @@ describeDb("registry with PostgreSQL", () => {
       "unhide",
       "delete",
     ]);
+
+    const entries = await listAudit(sql, { packageName: "infra" });
+    expect(entries.map((entry) => entry.action)).toEqual(["delete", "unhide", "hide"]);
+    expect(entries[0]).toMatchObject({
+      actor: "bootstrap-admin",
+      packageName: "infra",
+      version: "1.0.0",
+    });
+    expect(await listAudit(sql, { packageName: "other" })).toHaveLength(0);
 
     expect(await getPackage(sql, "infra")).not.toBeNull();
   });
@@ -755,5 +765,26 @@ describeDb("registry with PostgreSQL", () => {
 
     const audit = await sql`SELECT action FROM audit_log WHERE action = 'delete'`;
     expect(audit).toHaveLength(1);
+
+    const auditPage = await uiHandler(
+      new Request("http://registry/ui/audit", { headers: { cookie } }),
+    );
+    expect(auditPage.status).toBe(200);
+    const auditHtml = await auditPage.text();
+    expect(auditHtml).toContain("Audit log");
+    expect(auditHtml).toContain("hide");
+    expect(auditHtml).toContain("delete");
+
+    const filteredAudit = await uiHandler(
+      new Request("http://registry/ui/audit?package=web", { headers: { cookie } }),
+    );
+    expect(filteredAudit.status).toBe(200);
+    expect(await filteredAudit.text()).toContain("web");
+
+    expect(
+      (await uiHandler(new Request("http://registry/ui/audit", { headers: { cookie: readerCookie } })))
+        .status,
+    ).toBe(403);
+    expect((await uiHandler(new Request("http://registry/ui/audit"))).status).toBe(303);
   });
 });

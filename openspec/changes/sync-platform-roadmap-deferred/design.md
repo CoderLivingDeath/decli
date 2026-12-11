@@ -5,7 +5,7 @@
 The roadmap is the plan of record for stage order, MVP cuts and deferred work, while `openspec/specs/` is the source of truth for behaviour. Two drifts accumulated after stage 02 was archived:
 
 - `add-platform-test-harness` remained in section 6 as a prerequisite "before stage 02", although no OpenSpec change with that name was ever created.
-- `distribution/cache` requires garbage collection and `registry/auth` requires administrator token issuance, but neither is listed among stage 02 deferred items.
+- `distribution/cache` requires garbage collection, but it is not listed among stage 02 deferred items; administrator token issuance was listed there too, but it is now implemented under `registry/auth`.
 
 ## Decisions
 
@@ -15,9 +15,9 @@ The harness was a prerequisite for exercising stage 02, not a user-facing capabi
 
 Alternatives: implement `add-platform-test-harness` as a change (rejected — the described coverage already exists); rename it to a "shared harness extraction" remainder (rejected — creates a new task without a present need).
 
-### D2. Track GC and token issuance as stage 02 deferred items
+### D2. Track GC as a stage 02 deferred item
 
-Both requirements belong to stage 02 capabilities, whose MVP is archived. They return after that MVP, so the deferred list is the correct place; no new stage or change name is invented.
+Garbage collection belongs to stage 02 capability `distribution/cache`, whose MVP is archived. It returns after that MVP, so the deferred list is the correct place; no new stage or change name is invented. Token issuance is no longer deferred because it is implemented.
 
 ## Risks
 

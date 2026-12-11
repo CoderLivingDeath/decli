@@ -11,6 +11,7 @@
         "@decli/schema": "workspace:*",
         "@decli/streaming": "workspace:*",
         "@decli/transports": "workspace:*",
+        "@decli/workflow": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "latest",
@@ -27,6 +28,7 @@
         "@decli/core": "workspace:*",
         "@decli/schema": "workspace:*",
         "@decli/sdk": "workspace:*",
+        "@decli/workflow": "workspace:*",
       },
     },
     "apps/client-web": {

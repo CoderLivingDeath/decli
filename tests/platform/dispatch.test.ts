@@ -24,4 +24,15 @@ describe("platform dispatch", () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  test("treats workflow as a verb only without a matching file", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "decli-dispatch-"));
+    try {
+      expect(isPlatformInvocation("workflow", dir)).toBe(true);
+      await Bun.write(join(dir, "workflow"), "{}");
+      expect(isPlatformInvocation("workflow", dir)).toBe(false);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });

@@ -1,0 +1,9 @@
+{
+  "specVersion": 1,
+  "name": "unknown-field",
+  "config": "./cli.ts",
+  "retries": 2,
+  "steps": [
+    { "id": "inspect", "command": "record", "args": { "label": "inspect" } }
+  ]
+}

@@ -28,6 +28,15 @@ export default {
         return 3;
       },
     },
+    spew: {
+      description: "Log a large message",
+      args: [
+        { name: "size", type: "int", description: "Message length", required: true },
+      ],
+      handler: async (ctx: { namedArgs: Record<string, unknown>; log: (level: "info", message: string) => void }) => {
+        ctx.log("info", "x".repeat(Number(ctx.namedArgs.size)));
+      },
+    },
     "check-state": {
       description: "Check that a step is already recorded in state",
       args: [

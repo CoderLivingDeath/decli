@@ -1,0 +1,22 @@
+{
+  "stateVersion": 1,
+  "runId": "run-stale",
+  "workflowId": "three",
+  "workflowDigest": "sha256:17d3199f3dba6a75dfb93186cf6b565a3b89828f70d62b1e205f2925020e9534",
+  "status": "running",
+  "startedAt": "2026-12-11T10:00:00.000Z",
+  "updatedAt": "2026-12-11T10:00:02.000Z",
+  "steps": [
+    {
+      "id": "inspect",
+      "status": "completed",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": "",
+      "truncated": false,
+      "startedAt": "2026-12-11T10:00:00.000Z",
+      "finishedAt": "2026-12-11T10:00:01.000Z",
+      "durationMs": 1
+    }
+  ]
+}

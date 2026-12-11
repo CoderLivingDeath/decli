@@ -1,0 +1,33 @@
+{
+  "stateVersion": 1,
+  "runId": "run-resume",
+  "workflowId": "three",
+  "workflowDigest": "sha256:9025f2652e2966f53ba4b5ff3124af69862ba388f3976e646a3ec4dbe44b0a8b",
+  "status": "running",
+  "startedAt": "2026-12-11T10:00:00.000Z",
+  "updatedAt": "2026-12-11T10:00:02.000Z",
+  "steps": [
+    {
+      "id": "inspect",
+      "status": "completed",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": "",
+      "truncated": false,
+      "startedAt": "2026-12-11T10:00:00.000Z",
+      "finishedAt": "2026-12-11T10:00:01.000Z",
+      "durationMs": 1
+    },
+    {
+      "id": "prepare",
+      "status": "completed",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": "",
+      "truncated": false,
+      "startedAt": "2026-12-11T10:00:01.000Z",
+      "finishedAt": "2026-12-11T10:00:02.000Z",
+      "durationMs": 1
+    }
+  ]
+}

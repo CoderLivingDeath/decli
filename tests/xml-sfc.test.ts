@@ -260,6 +260,82 @@ describe("script references", () => {
     expect(result.code).toBe(2);
     expect(result.stderr).toContain("xml_script_error");
   });
+
+  test("a path reference is rejected before the handler runs", async () => {
+    const result = await run(join(fixtures, "path-handler.decli.xml"), ["ping"]);
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain(
+      'invalid script reference "./support/path-handler.ts#run"',
+    );
+    expect(result.stderr).not.toContain("path handler ran");
+  });
+
+  test("a path reference is rejected in every handler slot", async () => {
+    const ref = "./support/path-handler.ts#run";
+    const command = { description: "Ping", handler: "script:main#run" };
+    const configs = {
+      "command validate": {
+        specVersion: 1,
+        name: "path-validate",
+        commands: { ping: { ...command, validate: ref } },
+      },
+      "arg validate": {
+        specVersion: 1,
+        name: "path-arg",
+        commands: {
+          ping: {
+            ...command,
+            args: [{ name: "value", type: "string", description: "Value", validate: ref }],
+          },
+        },
+      },
+      "option validate": {
+        specVersion: 1,
+        name: "path-option",
+        commands: {
+          ping: {
+            ...command,
+            options: [
+              { name: "count", long: "count", type: "int", description: "Count", validate: ref },
+            ],
+          },
+        },
+      },
+      "hook handler": {
+        specVersion: 1,
+        name: "path-hook",
+        commands: { ping: command },
+        hooks: [{ event: "beforeRun", handler: ref }],
+      },
+      "storage validate": {
+        specVersion: 1,
+        name: "path-storage",
+        commands: { ping: command },
+        storages: { data: { type: "config", path: "data.json", validate: ref } },
+      },
+    };
+
+    await withTempDir("decli-xml-", async (dir) => {
+      for (const [slot, config] of Object.entries(configs)) {
+        const path = join(dir, `${slot.replaceAll(" ", "-")}.decli.xml`);
+
+        await Bun.write(
+          path,
+          `<decli>
+  <config lang="json"><![CDATA[${JSON.stringify(config)}]]></config>
+  <script id="main" lang="ts"><![CDATA[export function run(): number { return 0; }]]></script>
+</decli>
+`,
+        );
+
+        const result = await run(path, ["ping"]);
+
+        expect(result.code).toBe(2);
+        expect(result.stderr).toContain(`invalid script reference "${ref}"`);
+      }
+    });
+  });
 });
 
 describe("limits", () => {

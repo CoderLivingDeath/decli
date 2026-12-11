@@ -2,11 +2,7 @@ import { randomUUID } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import type { CliConfig, CommandSpec, XmlScriptBody } from "@decli/schema";
 import { SpecError } from "./errors";
-import {
-  HandlerRegistry,
-  type HandlerResolver,
-  type HandlerTarget,
-} from "./handlers";
+import { type HandlerResolver, type HandlerTarget } from "./handlers";
 import type { Handler } from "./types";
 
 const SCRIPT_REF = /^script:([a-z][a-z0-9-]*)#([A-Za-z_$][A-Za-z0-9_$]*)$/;
@@ -15,43 +11,43 @@ const SCRIPT_REF = /^script:([a-z][a-z0-9-]*)#([A-Za-z_$][A-Za-z0-9_$]*)$/;
 const modulesBySource = new Map<string, Promise<Record<string, unknown>>>();
 
 /**
- * Реестр обработчиков XML SFC: `script:<id>#<export>` ищется в
- * запечатанных модулях, остальные ссылки — обычные файлы рядом с XML.
+ * Реестр обработчиков XML SFC: только `script:<id>#<export>`; путь к файлу
+ * в XML-конфиге не разрешается.
  */
 class XmlHandlerRegistry implements HandlerResolver {
   constructor(
     private readonly modules: ReadonlyMap<string, Record<string, unknown>>,
-    private readonly files: HandlerRegistry,
   ) {}
 
   async resolve(target: HandlerTarget): Promise<Handler> {
-    if (typeof target === "string" && target.startsWith("script:")) {
-      const match = SCRIPT_REF.exec(target);
-
-      if (match === null) {
-        throw new SpecError(`xml_script_error: invalid script reference "${target}"`);
-      }
-
-      const id = match[1]!;
-      const exportName = match[2]!;
-      const module = this.modules.get(id);
-
-      if (module === undefined) {
-        throw new SpecError(`xml_script_error: unknown script "${id}"`);
-      }
-
-      const candidate = module[exportName];
-
-      if (typeof candidate !== "function") {
-        throw new SpecError(
-          `xml_script_error: export "${exportName}" not found in script "${id}"`,
-        );
-      }
-
-      return candidate as Handler;
+    // Inline-функции из TS-фрагментов `$include` остаются допустимыми.
+    if (typeof target === "function") {
+      return target as unknown as Handler;
     }
 
-    return this.files.resolve(target);
+    const match = SCRIPT_REF.exec(target);
+
+    if (match === null) {
+      throw new SpecError(`xml_script_error: invalid script reference "${target}"`);
+    }
+
+    const id = match[1]!;
+    const exportName = match[2]!;
+    const module = this.modules.get(id);
+
+    if (module === undefined) {
+      throw new SpecError(`xml_script_error: unknown script "${id}"`);
+    }
+
+    const candidate = module[exportName];
+
+    if (typeof candidate !== "function") {
+      throw new SpecError(
+        `xml_script_error: export "${exportName}" not found in script "${id}"`,
+      );
+    }
+
+    return candidate as Handler;
   }
 }
 
@@ -61,15 +57,23 @@ export async function createXmlHandlerRegistry(
   config: CliConfig,
   scripts: readonly XmlScriptBody[],
 ): Promise<HandlerResolver> {
+  const refs = collectRefs(config);
+
+  for (const ref of refs) {
+    if (typeof ref === "string" && !SCRIPT_REF.test(ref)) {
+      throw new SpecError(`xml_script_error: invalid script reference "${ref}"`);
+    }
+  }
+
   const modules = new Map<string, Record<string, unknown>>();
 
   for (const script of scripts) {
     modules.set(script.id, await importScript(configPath, script));
   }
 
-  const registry = new XmlHandlerRegistry(modules, new HandlerRegistry(dirname(configPath)));
+  const registry = new XmlHandlerRegistry(modules);
 
-  for (const ref of collectScriptRefs(config)) {
+  for (const ref of refs) {
     await registry.resolve(ref);
   }
 
@@ -143,10 +147,10 @@ async function buildAndImport(
   }
 }
 
-function collectScriptRefs(config: CliConfig): string[] {
-  const refs = new Set<string>();
-  const add = (value: unknown): void => {
-    if (typeof value === "string" && value.startsWith("script:")) {
+function collectRefs(config: CliConfig): HandlerTarget[] {
+  const refs = new Set<HandlerTarget>();
+  const add = (value: HandlerTarget | undefined): void => {
+    if (value !== undefined) {
       refs.add(value);
     }
   };
@@ -166,7 +170,10 @@ function collectScriptRefs(config: CliConfig): string[] {
   return [...refs];
 }
 
-function visitCommand(command: CommandSpec, add: (value: unknown) => void): void {
+function visitCommand(
+  command: CommandSpec,
+  add: (value: HandlerTarget | undefined) => void,
+): void {
   add(command.handler);
   add(command.validate);
 

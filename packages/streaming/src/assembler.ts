@@ -23,6 +23,10 @@ import {
   type ScriptRef,
   type ScriptState,
 } from "./lifecycle";
+import {
+  materializeRevision as materialize,
+  type MaterializedRevision,
+} from "./materialize";
 import { CommandRegistry, type SealedScript } from "./registry";
 import {
   RevisionError,
@@ -246,6 +250,21 @@ export class Assembler {
     }
 
     return this.revisions.verify(revision);
+  }
+
+  /**
+   * Проверяет и материализует закоммиченную ревизию в уникальный temp-каталог.
+   * Вызывающий обязан удалить каталог через `cleanup()`.
+   */
+  materializeRevision(
+    commandId: string,
+    reference = "latest",
+    dir?: string,
+  ): Promise<MaterializedRevision> {
+    return materialize(this.registry, this.revisions, commandId, reference, {
+      ...(dir === undefined ? {} : { dir }),
+      ...(this.#cli === undefined ? {} : { name: this.#cli.name }),
+    });
   }
 
   /** Принимает одно событие; при отказе состояние не меняется. */
@@ -612,6 +631,8 @@ export class Assembler {
       },
       spec: command.spec,
       scripts: sealedScripts(command),
+      ...(command.handler === undefined ? {} : { handler: command.handler }),
+      ...(command.validate === undefined ? {} : { validate: command.validate }),
       ...(digest === undefined ? {} : { digest }),
       ...(signature === undefined ? {} : { signature }),
     });

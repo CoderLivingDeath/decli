@@ -1,4 +1,5 @@
 import type { CommandSpec } from "@decli/schema";
+import type { ScriptRef } from "./lifecycle";
 import type { SealedScript } from "./registry";
 
 /** Политика проверки подписи ревизии, задаваемая хостом. */
@@ -23,6 +24,9 @@ export interface RevisionContent {
   readonly metadata: RevisionMetadata;
   readonly spec: CommandSpec;
   readonly scripts: readonly SealedScript[];
+  /** Привязка handler из `command.bind`; в digest не входит (design D7). */
+  readonly handler?: ScriptRef;
+  readonly validate?: ScriptRef;
 }
 
 /** Вход коммита: содержимое, declared digest и подпись. */
@@ -345,6 +349,8 @@ function freezeRevision(
     metadata,
     spec,
     scripts,
+    ...(content.handler === undefined ? {} : { handler: { ...content.handler } }),
+    ...(content.validate === undefined ? {} : { validate: { ...content.validate } }),
     ...(signature === undefined ? {} : { signature: { ...signature } }),
   });
 }

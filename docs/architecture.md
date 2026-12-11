@@ -339,7 +339,55 @@ interface RunContext extends Context {
 
 ---
 
-## 14. Тестовая стратегия
+## 14. Streaming runtime (этап 04)
+
+Потоковое создание CLI не добавляет команды в `decli` и не меняет формат конфига: это библиотечный слой, который хост встраивает в свой процесс. Код живёт в отдельных workspace-пакетах, а не в `packages/core`.
+
+### Слои
+
+```
+байты производителя
+   │
+   ▼
+@decli/codecs      JsonlDecoder / encodeJsonl
+   │
+   ▼
+@decli/protocol    StreamEvent: seq/type/id/payload, handshake 1.x, sequence/replay
+   │
+   ▼
+@decli/streaming   Assembler.accept → CommandRegistry + RevisionStore
+   │
+   ▼
+@decli/transports  StdioTransport / handleStreamRequest → байты результата
+```
+
+По зависимостям это не одна цепочка: `protocol` — общая основа, `codecs` зависит от него, `transports` — от обоих, `streaming` — только от `protocol`. Транспорт и ассемблер связывает хост: транспорт отдаёт готовые `StreamEvent`, а результат пишет обратно.
+
+- **Protocol** не знает ни о кодеках, ни о транспорте: только конверт ADR-0003, SemVer-версия `1.x`, согласование возможностей и защита от повторов по `streamId` + `seq` + `id`.
+- **Codecs** отвечают за кадрирование JSONL: пустые строки пропускаются, последняя строка без перевода строки входит в EOF, после ошибки декодер терминален.
+- **Transports** владеют байтовым I/O: stdio читает stdin до EOF и пишет только JSONL в stdout (диагностика — в stderr), HTTP принимает `POST /v1/streams` с `application/x-ndjson` в режиме `one-way`.
+- **Streaming** не видит транспорт: он получает готовые `StreamEvent` и применяет их транзакционно. Команда попадает в `CommandRegistry` только после `command.commit`; ревизии и digest хранит `RevisionStore`.
+
+Оба транспорта передают события в один и тот же `Assembler`, поэтому одинаковый поток даёт одинаковые `stream.ready`, `command.committed` и последний `stream.summary`.
+
+### Точки входа
+
+| Пакет | Экспорт | Назначение |
+|---|---|---|
+| `@decli/protocol` | `StreamEvent`, `StreamHello`, `parseStreamHello`, `StreamSession`, `ReplayGuard`, `ProtocolError` | Конверт, handshake, последовательности и коды протокола |
+| `@decli/codecs` | `JsonlDecoder`, `encodeJsonl`, `JsonlDecodeError` | JSONL-кодек для обоих транспортов |
+| `@decli/transports` | `StdioTransport` | stdio-привязка: `read(onEvent)`, `write(event)`, `flush()`, `diagnostic()` |
+| `@decli/transports` | `handleStreamRequest(request, options)` | HTTP-привязка: возвращает потоковый `Response`; `onEvent`/`onEnd`/`onError` получают `HttpStreamSession` |
+| `@decli/streaming` | `Assembler` | `accept(input, { position })`, `finish()`, `toCliConfig()`, `resolveRevision()`, `pinRevision()`, `exitCode` |
+| `@decli/streaming` | `CommandRegistry`, `RevisionStore`, `DependencyGraph` | Динамический реестр, ревизии с digest/подписью и граф зависимостей |
+
+Хост сам поднимает процесс или порт и связывает транспорт с ассемблером. `Assembler.toCliConfig()` отдаёт закоммиченные команды в формате Core, поэтому они сразу видны в help; незакоммиченные команды в него не попадают. `pinRevision()` проверяет digest (и подпись при политике `require`) и фиксирует ревизию на время запуска.
+
+HTTP отклоняет запрос до чтения тела JSON-ответом: `404` неизвестный путь, `405` не POST, `415` не NDJSON, `400` режим кроме `one-way` или отсутствующее тело. После начала потока протокольные и сборочные ошибки приходят в теле как `stream.error`, а ответ завершается `stream.summary`. Успешный поток даёт код `0`, любое отклонение — `2`; `1` остаётся за ошибкой хоста или обработчика.
+
+---
+
+## 15. Тестовая стратегия
 
 - **Юнит:** `parse.ts`, `bind.ts`, `help.ts`, `commands` — чистые функции, без spawn.
 - **Интеграция:** фикстура `tests/fixtures/runtime/` с реальными обработчиками (`greet.ts`, `check-env.ts`, `validation.ts`) и конфигами во всех синтаксисах; запуск через `runCli()` и через spawn `apps/client/src/bin/decli.ts`.
@@ -350,7 +398,7 @@ interface RunContext extends Context {
 
 ---
 
-## 15. Этапы
+## 16. Этапы
 
 | Этап | Объём | Критерий готовности |
 |---|---|---|
@@ -362,7 +410,7 @@ interface RunContext extends Context {
 
 ---
 
-## 16. Риски
+## 17. Риски
 
 - **Windows-пути в ссылках** — резолвить через `path.resolve` + `pathToFileURL`, не склеивать строками.
 - **Кэш модулей** — Bun кэширует импорт; при будущем watch-режиме понадобится `?v=` в URL.
@@ -372,7 +420,7 @@ interface RunContext extends Context {
 
 ---
 
-## 17. Открытые вопросы
+## 18. Открытые вопросы
 
 1. Нужна ли команда `decli <config> help <command>` в дополнение к `--help`?
 2. Нужен ли `--dry-run` (показать, что было бы выполнено, без вызова handler)?

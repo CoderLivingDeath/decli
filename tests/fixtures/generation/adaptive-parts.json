@@ -1,0 +1,7 @@
+{
+  "specVersion": 1,
+  "name": "generation",
+  "config": "./cli.ts",
+  "steps": { "$include": "./adaptive-steps.json" },
+  "generation": { "$include": "./adaptive-generation.json" }
+}

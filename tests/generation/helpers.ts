@@ -30,7 +30,7 @@ export async function makeWorkspace(): Promise<Workspace> {
     root,
     cwd,
     stateDir,
-    workflowPath: join(fixtures, "workflow.json"),
+    workflowPath: join(fixtures, "adaptive.json"),
     configPath: join(fixtures, "cli.ts"),
   };
 }
@@ -70,6 +70,19 @@ export async function readState(
     status: string;
     failedStep?: string;
     steps: Array<{ id: string; status: string }>;
+  };
+}
+
+/** Минимальный валидный generation-блок для временных adaptive-документов. */
+export function generation(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    adapter: "http",
+    endpoint: "https://generator.example/v1/next-step",
+    timeoutMs: 30000,
+    maxSteps: 8,
+    ...overrides,
   };
 }
 

@@ -9,12 +9,11 @@ import {
 } from "@decli/schema";
 import {
   assertRunId,
+  canonicalDigest,
   defaultStateRoot,
   executeWorkflowStep,
-  loadWorkflow,
   pathExists,
   prepareWorkflow,
-  workflowDigest,
   workflowStatePath,
   writeStateFile,
   WorkflowDefinitionError,
@@ -36,6 +35,8 @@ import {
   type GenerationErrorKind,
   type StepSource,
 } from "./contract";
+import { loadAdaptiveDocument } from "./document";
+import { createAdapter } from "./http-adapter";
 
 export type AdaptiveErrorKind = GenerationErrorKind | "invalid-document";
 
@@ -47,9 +48,8 @@ export interface AdaptiveError {
 export type StopReason = "stop" | "max-steps";
 
 export interface AdaptiveWorkflowOptions extends WorkflowOptions {
-  readonly adapter: GenerationAdapter;
-  /** Предел сгенерированных шагов, 1..64; по умолчанию 8. */
-  readonly maxSteps?: number;
+  /** Подмена адаптера для тестов; иначе берётся из generation.adapter. */
+  readonly adapter?: GenerationAdapter;
 }
 
 export interface AdaptiveWorkflowResult {
@@ -63,9 +63,6 @@ export interface AdaptiveWorkflowResult {
   readonly failedStep?: string;
   readonly error?: AdaptiveError;
 }
-
-const DEFAULT_MAX_STEPS = 8;
-const MAX_STEPS_LIMIT = 64;
 
 interface PinnedRevision {
   readonly workflowPath: string;
@@ -86,20 +83,22 @@ export async function runAdaptiveWorkflow(
   let plan: WorkflowPlan | undefined;
 
   try {
-    const maxSteps = options.maxSteps ?? DEFAULT_MAX_STEPS;
+    const document = await loadAdaptiveDocument(options.workflowPath);
 
-    if (
-      !Number.isInteger(maxSteps) ||
-      maxSteps < 1 ||
-      maxSteps > MAX_STEPS_LIMIT
-    ) {
+    if (document === undefined) {
       throw new WorkflowDefinitionError(
-        `maxSteps must be an integer in 1..${MAX_STEPS_LIMIT}`,
+        "adaptive workflow requires a generation block",
       );
     }
 
-    plan = await prepareWorkflow(options.workflowPath);
+    plan = {
+      ...(await prepareWorkflow(options.workflowPath, document.definition)),
+      digest: document.digest,
+    };
     const pinned = await pinRevision(plan);
+    const adapter =
+      options.adapter ??
+      createAdapter(document.generation, { env: options.env });
     assertRunId(runId);
 
     const stateDir = resolve(options.stateDir ?? defaultStateRoot());
@@ -125,7 +124,15 @@ export async function runAdaptiveWorkflow(
 
     await writeStateFile(path, state);
 
-    return await executeAdaptive(plan, pinned, state, path, options, maxSteps);
+    return await executeAdaptive(
+      plan,
+      pinned,
+      state,
+      path,
+      options,
+      adapter,
+      document.generation.maxSteps,
+    );
   } catch (error) {
     if (error instanceof WorkflowError) {
       return {
@@ -149,6 +156,7 @@ async function executeAdaptive(
   state: WorkflowState,
   statePath: string,
   options: AdaptiveWorkflowOptions,
+  adapter: GenerationAdapter,
   maxSteps: number,
 ): Promise<AdaptiveWorkflowResult> {
   const completed = new Map<string, StepResult>();
@@ -203,14 +211,14 @@ async function executeAdaptive(
     let raw: unknown;
 
     try {
-      raw = await options.adapter.propose(request);
+      raw = await adapter.propose(request);
     } catch (error) {
       return failGeneration(
         state,
         statePath,
         generatedStepIds,
-        "adapter-unavailable",
-        `adapter "${options.adapter.id}" failed: ${messageOf(error)}`,
+        error instanceof GenerationError ? error.kind : "adapter-unavailable",
+        `adapter "${adapter.id}" failed: ${messageOf(error)}`,
       );
     }
 
@@ -413,9 +421,7 @@ async function pinRevision(plan: WorkflowPlan): Promise<PinnedRevision> {
 async function assertRevisionUnchanged(pinned: PinnedRevision): Promise<void> {
   // Подпись ревизии установленного пакета проверяется при установке; генератор не выбирает ревизию.
   try {
-    const definition = await loadWorkflow(pinned.workflowPath);
-
-    if (workflowDigest(definition) !== pinned.workflowDigest) {
+    if (canonicalDigest(await loadConfig(pinned.workflowPath)) !== pinned.workflowDigest) {
       throw new GenerationError(
         "revision-mismatch",
         "workflow document changed since the run started",

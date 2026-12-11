@@ -2,6 +2,12 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { runCli } from "@decli/core";
 import {
+  loadAdaptiveDocument,
+  runAdaptiveWorkflow,
+  type AdaptiveDocument,
+  type AdaptiveWorkflowResult,
+} from "@decli/generation";
+import {
   resumeWorkflow,
   runWorkflow,
   type WorkflowResult,
@@ -303,6 +309,48 @@ function reportWorkflow(
   }
 }
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function reportAdaptiveWorkflow(
+  result: AdaptiveWorkflowResult,
+  options: Required<PlatformOptions>,
+): void {
+  if (result.status === "invalid") {
+    options.stderr.write(`error: ${result.error?.message ?? "invalid workflow"}\n`);
+    return;
+  }
+
+  const generated = new Set(result.generatedStepIds);
+
+  for (const step of result.steps) {
+    const source = generated.has(step.id) ? "generated" : "declared";
+    options.stdout.write(
+      `step ${step.id} ${source} ${step.status} (exit ${step.exitCode})\n`,
+    );
+  }
+
+  const stopReason =
+    result.stopReason === undefined ? "" : ` (${result.stopReason})`;
+  options.stdout.write(
+    `workflow ${result.workflowId} run ${result.runId} ${result.status}${stopReason}\n`,
+  );
+
+  if (result.error !== undefined) {
+    options.stderr.write(
+      `generation failed (${result.error.kind}): ${result.error.message}\n`,
+    );
+    return;
+  }
+
+  const failed = result.steps.find((step) => step.id === result.failedStep);
+
+  if (failed !== undefined && failed.stderr.length > 0) {
+    options.stderr.write(failed.stderr);
+  }
+}
+
 async function workflowCommand(
   argv: readonly string[],
   options: Required<PlatformOptions>,
@@ -324,6 +372,34 @@ async function workflowCommand(
 
   const runId = stringFlag(args, "run");
   const workflowPath = resolve(options.cwd, file);
+
+  let adaptive: AdaptiveDocument | undefined;
+
+  try {
+    adaptive = await loadAdaptiveDocument(workflowPath);
+  } catch (error) {
+    options.stderr.write(`error: ${messageOf(error)}\n`);
+    return 2;
+  }
+
+  if (adaptive !== undefined) {
+    if (sub === "resume") {
+      options.stderr.write(
+        `error: adaptive workflow "${adaptive.definition.name}" cannot be resumed\n`,
+      );
+      return 2;
+    }
+
+    const result = await runAdaptiveWorkflow({
+      workflowPath,
+      cwd: options.cwd,
+      env: options.env,
+    });
+
+    reportAdaptiveWorkflow(result, options);
+    return result.exitCode;
+  }
+
   const result =
     sub === "run"
       ? await runWorkflow({ workflowPath, cwd: options.cwd, env: options.env })

@@ -1,0 +1,7 @@
+{
+  "adapter": "http",
+  "endpoint": "https://generator.example/v1/next-step",
+  "tokenEnv": "DECLI_GENERATION_TOKEN",
+  "timeoutMs": 30000,
+  "maxSteps": 8
+}

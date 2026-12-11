@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@decli/core": "workspace:*",
+    "@decli/generation": "workspace:*",
     "@decli/schema": "workspace:*",
     "@decli/sdk": "workspace:*",
     "@decli/workflow": "workspace:*"

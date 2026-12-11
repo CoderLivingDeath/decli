@@ -5,7 +5,15 @@ import {
   TestAdapter,
   runAdaptiveWorkflow,
 } from "../../packages/generation/src/index";
-import { calls, cleanup, makeWorkspace, proposal, readState, stop } from "./helpers";
+import {
+  calls,
+  cleanup,
+  generation,
+  makeWorkspace,
+  proposal,
+  readState,
+  stop,
+} from "./helpers";
 
 afterEach(cleanup);
 
@@ -21,6 +29,7 @@ async function twoStepWorkflow(root: string): Promise<string> {
         { id: "inspect", command: "record", args: { label: "inspect" } },
         { id: "prepare", command: "record", args: { label: "prepare" } },
       ],
+      generation: generation(),
     }),
     "utf8",
   );
@@ -149,6 +158,7 @@ describe("generation failure isolation", () => {
           { id: "prepare", command: "fail", args: { label: "prepare" } },
           { id: "verify", command: "record", args: { label: "verify" } },
         ],
+        generation: generation(),
       }),
       "utf8",
     );

@@ -15,6 +15,7 @@ import {
   calls,
   cleanup,
   fixtures,
+  generation,
   makeWorkspace,
   proposal,
   readState,
@@ -142,6 +143,7 @@ describe("next-step request", () => {
         name: "generation",
         config: workspace.configPath,
         steps: [{ id: "spew", command: "spew", args: { size: 20000 } }],
+        generation: generation(),
       }),
       "utf8",
     );
@@ -215,14 +217,27 @@ describe("next-step request", () => {
 
   test("completes at maxSteps without another request", async () => {
     const workspace = await makeWorkspace();
+    const workflowPath = join(workspace.root, "limited.json");
+    await writeFile(
+      workflowPath,
+      JSON.stringify({
+        specVersion: 1,
+        name: "generation",
+        config: join(fixtures, "cli.ts"),
+        steps: [
+          { id: "inspect", command: "record", args: { label: "inspect" } },
+        ],
+        generation: generation({ maxSteps: 1 }),
+      }),
+      "utf8",
+    );
     const adapter = new TestAdapter([proposal()]);
 
     const result = await runAdaptiveWorkflow({
-      workflowPath: workspace.workflowPath,
+      workflowPath,
       runId: "run-limit",
       cwd: workspace.cwd,
       stateDir: workspace.stateDir,
-      maxSteps: 1,
       adapter,
     });
 
@@ -320,6 +335,7 @@ describe("proposal validation", () => {
         steps: [
           { id: "inspect", command: "record", args: { label: "inspect" } },
         ],
+        generation: generation(),
       }),
       "utf8",
     );

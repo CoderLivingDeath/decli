@@ -49,6 +49,7 @@ decli spec/example.json build ./manifest.json --out ./dist
 | `decli list` | Показать установленные пакеты |
 | `decli uninstall <name[@version]>` | Удалить установленный пакет |
 | `decli run <name[@version]> <command> [args...]` | Запустить команду установленного пакета |
+| `decli ui [--host <loopback>] [--port <port>] [--ui-source <url>]` | Поднять локальный клиентский интерфейс |
 
 Особенности:
 
@@ -57,6 +58,9 @@ decli spec/example.json build ./manifest.json --out ./dist
 - `decli install name` ставит `latest` — старшую стабильную видимую версию.
 - Registry выбирается так: `--registry` → `DECLI_REGISTRY` → `http://127.0.0.1:8080`.
 - Если токен сохранён через `decli login`, `search` и `install` отправляют его автоматически. Это нужно для internal-пакетов.
+- `decli ui` слушает только loopback: `127.0.0.1` (по умолчанию), `localhost` или `::1`; другой host — usage error с кодом `2`. Порт по умолчанию `7373`.
+- UI-сборка берётся из `--ui-source` / `DECLI_UI_SOURCE` или из проверенного кеша `DECLI_HOME/ui`. Вне loopback источник обязан использовать `https:`.
+- HTML содержит одноразовый `<meta name="decli-session">`; токен требуется в заголовке `X-Decli-Session` на каждом `/api/v1`-запросе и не пишется в логи или файлы.
 
 ## Сборка и валидация
 
@@ -72,6 +76,16 @@ decli spec/example.json build ./manifest.json --out ./dist
 | `bun run validate <files...>` | Проверить переданные файлы |
 
 `bun run validate` без файлов печатает usage и завершается с кодом `2`.
+
+## Локальный клиентский интерфейс
+
+```bash
+decli ui
+decli ui --host localhost --port 8080
+decli ui --ui-source https://example.com/decli-ui
+```
+
+Сервер раздаёт `/` и `/assets/*` из проверенной UI-сборки, отвечает на `GET /api/v1/health` и завершается по `SIGINT`/`SIGTERM` с освобождением порта. Мутирующие запросы требуют точный `Origin`, совпадающий с `Host`; CORS-заголовки не выдаются. Каталог, install и run появятся в следующем этапе.
 
 ## Registry и Server Web UI
 

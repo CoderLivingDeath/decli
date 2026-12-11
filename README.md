@@ -20,7 +20,7 @@
 - Публичный API для встраивания в другие Bun-приложения.
 - CLI-валидатор конфигов и хранилищ.
 - Registry на PostgreSQL с публикацией, поиском, токенами и скачиванием пакетов.
-- Клиентские команды `pack`, `publish`, `login`, `search`, `install`, `list`, `uninstall`, `run`.
+- Клиентские команды `pack`, `publish`, `login`, `search`, `install`, `list`, `uninstall`, `run`, `ui`.
 - Server Web UI: каталог, публикация, видимость пакетов и скрытие версий.
 - Bun workspaces: `packages/schema`, `packages/core`, `apps/client`, `apps/registry`.
 
@@ -109,6 +109,7 @@ decli publish ./dist/infra-1.0.0.tar.gz
 decli search infra
 decli install infra@1.0.0
 decli run infra status
+decli ui --port 7373
 ```
 
 В репозитории вместо установленного `decli` используйте:
@@ -117,7 +118,9 @@ decli run infra status
 bun apps/client/src/bin/decli.ts pack --config ./cli.json --key ./signing-key.json
 ```
 
-Server Web UI доступен на `http://127.0.0.1:8080/ui`: каталог, вход по токену, публикация архивов, смена `public`/`internal`, скрытие версий и audit log. Подробности — в [README registry](./apps/registry/README.md) и [инструкции по развёртыванию](./deploy/README.md).
+Server Web UI registry доступен на `http://127.0.0.1:8080/ui`: каталог, вход по токену, публикация архивов, смена `public`/`internal`, скрытие версий и audit log. Подробности — в [README registry](./apps/registry/README.md) и [инструкции по развёртыванию](./deploy/README.md).
+
+Локальный клиентский интерфейс запускается командой `decli ui` на `http://127.0.0.1:7373`. Сервер слушает только loopback, раздаёт проверенную UI-сборку из `DECLI_HOME/ui` (или `--ui-source`) и защищает `/api/v1` сессионным токеном; сейчас доступны health и статика, каталог/install/run — следующий этап.
 
 ## Документация
 
@@ -202,7 +205,7 @@ tests/            # unit/integration тесты
 - `decli build` поддерживает только ESM, `platform: "node" | "bun"`, `embedSpec: true`, ассеты `text`/`json` и single-file output. CJS, deno/neutral, `embedSpec: false`, `file`-loader и external sourcemaps пока не реализованы.
 - В бандл попадают runtime и используемые обработчики; storages и их данные остаются внешними.
 - Валидаторы и обработчики имеют полные права процесса; sandbox в v1 отсутствует.
-- Client Web UI и команда `decli ui` ещё не реализованы: этап 03 закрыт только по серверной части.
+- `decli ui` поднимает loopback-сервер, health и статику UI-сборки; API каталога, install и run ещё не реализованы.
 - Нет разрешения зависимостей между пакетами, сборки мусора и каналов релизов.
 - Streaming runtime, workflow engine и adaptive generation — будущие этапы.
 - TLS и reverse proxy не входят в `deploy/`: наружу публикуется только loopback-порт, для внешнего доступа нужен отдельный прокси.

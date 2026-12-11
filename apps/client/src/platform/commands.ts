@@ -30,6 +30,14 @@ import {
   resolveInstall,
   verifyInstalledBlob,
 } from "./store";
+import { resolveUiBuild } from "../ui/build-cache";
+import {
+  UI_DEFAULT_HOST,
+  resolveUiHost,
+  resolveUiPort,
+  startUiServer,
+  type UiServer,
+} from "../ui/server";
 
 export interface PlatformOptions {
   cwd?: string;
@@ -48,7 +56,16 @@ export const PLATFORM_VERBS = new Set([
   "list",
   "uninstall",
   "run",
+  "ui",
 ]);
+
+const UI_USAGE = `usage: decli ui [--host <loopback>] [--port <port>] [--ui-source <url>]
+
+Starts the local client interface. Only loopback hosts are accepted:
+127.0.0.1 (default), localhost or ::1. Default port: 7373.
+The UI build comes from --ui-source, DECLI_UI_SOURCE or a verified cache
+under DECLI_HOME/ui.
+`;
 
 function registryFor(env: Record<string, string | undefined>, explicit?: string): string {
   return registryUrl(explicit, env);
@@ -243,6 +260,44 @@ async function runCommand(argv: readonly string[], options: Required<PlatformOpt
   });
 }
 
+async function uiCommand(argv: readonly string[], options: Required<PlatformOptions>): Promise<number> {
+  const args = parseArgs(argv, { booleans: ["help"] });
+  if (boolFlag(args, "help")) {
+    options.stdout.write(UI_USAGE);
+    return 0;
+  }
+  if (args.positionals.length > 0) {
+    throw new UsageError(`unexpected argument '${args.positionals[0]}'`);
+  }
+
+  const host = resolveUiHost(stringFlag(args, "host") ?? UI_DEFAULT_HOST);
+  const port = resolveUiPort(stringFlag(args, "port"));
+  const build = await resolveUiBuild({
+    source: stringFlag(args, "ui-source"),
+    env: options.env,
+  });
+
+  const server = await startUiServer({ build, host, port });
+  // Токен намеренно не печатается: только адрес и версия сборки.
+  options.stdout.write(`decli ui listening on ${server.url} (UI ${build.manifest.version})\n`);
+
+  await waitForShutdown(server);
+  return 0;
+}
+
+function waitForShutdown(server: UiServer): Promise<void> {
+  return new Promise((resolve) => {
+    const shutdown = (): void => {
+      process.off("SIGINT", shutdown);
+      process.off("SIGTERM", shutdown);
+      server.stop();
+      resolve();
+    };
+    process.once("SIGINT", shutdown);
+    process.once("SIGTERM", shutdown);
+  });
+}
+
 export async function runPlatformCommand(
   verb: string,
   argv: readonly string[],
@@ -278,6 +333,8 @@ export async function runPlatformCommand(
         return await uninstallCommand(argv, resolved);
       case "run":
         return await runCommand(argv, resolved);
+      case "ui":
+        return await uiCommand(argv, resolved);
       default:
         throw new UsageError(`unknown platform command '${verb}'`);
     }

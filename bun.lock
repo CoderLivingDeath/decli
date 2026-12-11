@@ -5,8 +5,12 @@
     "": {
       "name": "decli",
       "dependencies": {
+        "@decli/codecs": "workspace:*",
         "@decli/core": "workspace:*",
+        "@decli/protocol": "workspace:*",
         "@decli/schema": "workspace:*",
+        "@decli/streaming": "workspace:*",
+        "@decli/transports": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "latest",
@@ -56,7 +60,10 @@
       "name": "@decli/core",
       "version": "0.1.0",
       "dependencies": {
+        "@decli/codecs": "workspace:*",
+        "@decli/protocol": "workspace:*",
         "@decli/schema": "workspace:*",
+        "@decli/streaming": "workspace:*",
         "smol-toml": "^1.3.4",
         "yaml": "^2.8.1",
       },

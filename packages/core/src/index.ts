@@ -6,6 +6,11 @@ import {
 } from "@decli/schema";
 
 export * from "@decli/schema";
+// Чистые (без Bun-only импортов) entry points протокола, сборки и кодеков.
+// Транспорты сюда не входят: они Bun-only и доступны как `decli/transports`.
+export * from "@decli/protocol";
+export * from "@decli/streaming";
+export * from "@decli/codecs";
 export {
   runCli,
   runEmbedded,

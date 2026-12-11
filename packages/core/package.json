@@ -8,7 +8,10 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@decli/codecs": "workspace:*",
+    "@decli/protocol": "workspace:*",
     "@decli/schema": "workspace:*",
+    "@decli/streaming": "workspace:*",
     "smol-toml": "^1.3.4",
     "yaml": "^2.8.1"
   }

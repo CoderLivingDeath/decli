@@ -28,7 +28,8 @@ import {
   openStore,
   removeInstall,
   resolveInstall,
-  verifyInstalledBlob,
+  verifyInstall,
+  type InstallRecord,
 } from "./store";
 import { createUiApi } from "../ui/api";
 import { resolveUiBuild } from "../ui/build-cache";
@@ -153,7 +154,7 @@ async function installFromBytes(
   const home = decliHome(options.env);
   const db = openStore(home);
   try {
-    const record = await installArchive(db, home, bytes, verified);
+    const record = await installArchive(db, home, verified);
     options.stdout.write(`installed ${record.name}@${record.version} ${record.digest}\n`);
     return 0;
   } finally {
@@ -218,7 +219,7 @@ async function uninstallCommand(argv: readonly string[], options: Required<Platf
   }
   const db = openStore(decliHome(options.env));
   try {
-    const removed = await removeInstall(db, reference);
+    const removed = await removeInstall(db, decliHome(options.env), reference);
     if (removed === undefined) {
       throw new PlatformError(`package ${reference} is not installed`);
     }
@@ -240,9 +241,12 @@ async function runCommand(argv: readonly string[], options: Required<PlatformOpt
 
   const home = decliHome(options.env);
   const db = openStore(home);
-  let record;
+  let record: InstallRecord | undefined;
   try {
     record = resolveInstall(db, reference);
+    if (record !== undefined) {
+      await verifyInstall(db, home, record);
+    }
   } finally {
     closeStore(db);
   }
@@ -250,7 +254,6 @@ async function runCommand(argv: readonly string[], options: Required<PlatformOpt
     throw new PlatformError(`package ${reference} is not installed`);
   }
 
-  await verifyInstalledBlob(home, record);
   return runCli({
     configPath: join(record.path, record.entry),
     argv: argv.slice(1),

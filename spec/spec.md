@@ -306,34 +306,37 @@ export type ErrorHook = (
 
 - модули, на которые ссылаются `handler` и `validate` (статические ссылки `./x.ts#export`);
 - модули из `bundle.include` — для динамических импортов и плагинов (glob-маски);
-- ассеты по правилам `bundle.assets` (`.txt → text`, `.json → json`);
-- сама спека при `embedSpec: true` — тогда конфиг рядом с бандлом не нужен.
+- ассеты по правилам `bundle.assets` (`.txt → text`, `.json → json`, `.bin → file`, `dataurl`, `base64`);
+- сама спека при `embedSpec: true` — тогда конфиг рядом с бандлом не нужен; при `embedSpec: false` бандл читает конфиг при запуске.
 
 ### Поля
 
 | Поле | Тип | По умолчанию | Описание | Поддержка |
 |---|---|---|---|---|
-| `output` | string | `./dist/<name>.bundle.js` | Путь к результату, `.js`/`.mjs` | да |
-| `format` | `esm \| cjs` | `esm` | Модульный формат выхода | только `esm` |
-| `platform` | `node \| bun \| deno \| neutral` | `node` | Целевая платформа; builtins всегда external | `node`, `bun` |
+| `output` | string | `./dist/<name>.bundle.js` | Путь к результату, `.js`/`.mjs` для ESM и `.js`/`.cjs` для CJS | да |
+| `format` | `esm \| cjs` | `esm` | Модульный формат выхода | да |
+| `platform` | `node \| bun \| deno \| neutral` | `node` | Целевая платформа; builtins всегда external | да |
 | `target` | string | `node20` | Синтаксический таргет (стиль esbuild) | принимается, не используется |
 | `minify` | boolean | `true` | Минификация | да |
-| `sourcemap` | boolean \| `inline` \| `external` | `false` | Source map | `false`/`inline`; `external` отклоняется |
-| `embedSpec` | boolean | `true` | Вшить спеку в бандл | только `true` |
-| `legalComments` | `none \| inline \| eof` | `none` | Лицензионные комментарии | только `none` |
+| `sourcemap` | boolean \| `inline` \| `external` | `false` | Source map | да: `external` даёт `.map` и `sourceMappingURL` |
+| `embedSpec` | boolean | `true` | Вшить спеку в бандл | да |
+| `legalComments` | `none \| inline \| eof` | `none` | Лицензионные комментарии | да |
 | `external` | string[] | `[]` | Пакеты, которые не бандлятся | да |
 | `define` | object | `{}` | Compile-time подстановки | да |
 | `include` | string[] | `[]` | Дополнительные модули (glob) | да |
-| `assets` | object | `{}` | Расширение → loader | `text`, `json` |
+| `assets` | object | `{}` | Расширение → loader | `text`, `json`, `file`, `dataurl`, `base64` |
 
 ### Правила
 
-- Выход всегда один файл: code splitting не поддерживается.
+- Код выхода — один файл: code splitting не поддерживается. Дополнительные файлы создают только `file`-ассеты (копия рядом с бандлом) и `sourcemap: "external"` (`.map`).
 - Встроенные модули платформы (`node:fs`, `node:path`, …) всегда external.
 - Пакеты из `external` должны быть установлены у пользователя.
-- Ссылки `./handlers/greet.ts#run` остаются в спеке как есть; бандлер строит реестр и заменяет их внутренними id. В бандле файлы с диска не читаются.
+- Ссылки `./handlers/greet.ts#run` остаются в спеке как есть; бандлер строит реестр и заменяет их внутренними id. При `embedSpec: true` файлы с диска не читаются.
 - Если ссылка на обработчик вычисляется в рантайме, её модуль обязан попасть в `include`, иначе — ошибка сборки.
-- `format: esm` требует `.js`/`.mjs`; `format: cjs` и расширение `.cjs` отклоняются.
+- `format: esm` требует `.js`/`.mjs`; `format: cjs` требует `.js`/`.cjs`.
+- `platform: deno` и `neutral` собираются как node-совместимый ESM: у Bun нет отдельных target’ов для них.
+- `embedSpec: false` читает конфиг при запуске относительно каталога бандла; обработчики остаются вшитыми.
+- `legalComments: eof` переносит комментарии `/*! ... */` в конец файла, `inline` оставляет на месте, `none` удаляет.
 - Минимальный размер: минификация + `legalComments: none` + `define` для `NODE_ENV` + tree-shaking неиспользуемых экспортов.
 
 ### Сборка и запуск
@@ -345,7 +348,7 @@ node ./dist/example-cli.bundle.js greet World
 
 Флаги `--minify/--no-minify` и `--sourcemap` переопределяют значения из спеки.
 
-**Текущая реализация:** поддержаны ESM, `platform: "node" | "bun"`, `embedSpec: true`, `minify`, inline sourcemap, `external`, `define`, `include` и ассеты `text`/`json`; `legalComments` — только `none`. CJS, `.cjs`, `deno`/`neutral`, `embedSpec: false`, `sourcemap: "external"`, `legalComments: "inline" | "eof"` и loader’ы `file`/`dataurl`/`base64` пока не реализованы и отклоняются при сборке. Поле `target` схема принимает, но сборка его не использует: target определяется `platform`.
+**Текущая реализация:** поддержаны ESM и CJS, `platform: "node" | "bun" | "deno" | "neutral"`, `embedSpec: true | false`, `minify`, sourcemap (`false`/`inline`/`external`), `legalComments: "none" | "inline" | "eof"`, `external`, `define`, `include` и ассеты `text`/`json`/`file`/`dataurl`/`base64`. `deno` и `neutral` собираются как node-совместимый ESM, потому что у Bun нет отдельных target’ов для них. `sourcemap: "external"` создаёт `.map` рядом с бандлом, `file`-ассеты — копию файла; остальные форматы остаются одним файлом. Поле `target` схема принимает, но сборка его не использует: target определяется `platform`. Неподдерживаемая опция или несовместимая пара формат/расширение по-прежнему дают код `2`.
 
 ### Пример
 

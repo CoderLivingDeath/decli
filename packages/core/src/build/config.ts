@@ -2,14 +2,25 @@ import { dirname, extname, resolve } from "node:path";
 import type { BundleSpec, CliConfig } from "@decli/schema";
 import { SpecError } from "../runtime/errors";
 
-export type SupportedAssetLoader = "text" | "json";
+export type BundleFormat = "esm" | "cjs";
+export type BundlePlatform = "node" | "bun" | "deno" | "neutral";
+export type SupportedAssetLoader =
+  | "text"
+  | "json"
+  | "file"
+  | "dataurl"
+  | "base64";
+export type BundleSourcemap = "none" | "inline" | "external";
+export type LegalComments = "none" | "inline" | "eof";
 
 export interface ResolvedBundleConfig {
   output: string;
-  format: "esm";
-  platform: "node" | "bun";
+  format: BundleFormat;
+  platform: BundlePlatform;
   minify: boolean;
-  sourcemap: "none" | "inline";
+  sourcemap: BundleSourcemap;
+  embedSpec: boolean;
+  legalComments: LegalComments;
   external: string[];
   define: Record<string, string>;
   loader: Record<string, SupportedAssetLoader>;
@@ -25,55 +36,27 @@ export function resolveBundleConfig(
   const bundle: Partial<BundleSpec> = config.bundle ?? {};
   const output = resolve(dirname(configPath), bundle.output ?? `./dist/${config.name}.bundle.js`);
   const format = bundle.format ?? "esm";
-
-  if (format !== "esm") {
-    throw new SpecError(
-      `bundle format "${format}" is not supported yet; only "esm" is implemented`,
-    );
-  }
-
-  const platform = bundle.platform ?? "node";
-
-  if (platform !== "node" && platform !== "bun") {
-    throw new SpecError(
-      `bundle platform "${platform}" is not supported yet; use "node" or "bun"`,
-    );
-  }
-
-  if (bundle.embedSpec === false) {
-    throw new SpecError(
-      "bundle.embedSpec: false is not supported yet; the MVP builds self-contained bundles",
-    );
-  }
-
-  if (bundle.legalComments !== undefined && bundle.legalComments !== "none") {
-    throw new SpecError(
-      `bundle.legalComments "${bundle.legalComments}" is not supported yet`,
-    );
-  }
-
-  const sourcemap = resolveSourcemap(bundle.sourcemap, overrides.sourcemap);
-  const minify = overrides.minify ?? bundle.minify ?? true;
-  const loader = resolveAssets(bundle.assets ?? {});
   const outputExtension = extname(output).toLowerCase();
 
-  if (outputExtension === ".cjs") {
-    throw new SpecError('esm bundle output cannot use the ".cjs" extension');
+  if (format === "esm" && ![".js", ".mjs"].includes(outputExtension)) {
+    throw new SpecError('esm bundle output must end with ".js" or ".mjs"');
   }
 
-  if (![".js", ".mjs"].includes(outputExtension)) {
-    throw new SpecError('bundle output must end with ".js" or ".mjs"');
+  if (format === "cjs" && ![".js", ".cjs"].includes(outputExtension)) {
+    throw new SpecError('cjs bundle output must end with ".js" or ".cjs"');
   }
 
   return {
     output,
-    format: "esm",
-    platform,
-    minify,
-    sourcemap,
+    format,
+    platform: bundle.platform ?? "node",
+    minify: overrides.minify ?? bundle.minify ?? true,
+    sourcemap: resolveSourcemap(bundle.sourcemap, overrides.sourcemap),
+    embedSpec: bundle.embedSpec ?? true,
+    legalComments: bundle.legalComments ?? "none",
     external: bundle.external ?? [],
     define: bundle.define ?? {},
-    loader,
+    loader: resolveAssets(bundle.assets ?? {}),
     include: bundle.include ?? [],
     target: bundle.target,
   };
@@ -82,7 +65,7 @@ export function resolveBundleConfig(
 function resolveSourcemap(
   configured: BundleSpec["sourcemap"],
   override: boolean | undefined,
-): "none" | "inline" {
+): BundleSourcemap {
   if (override === false) {
     return "none";
   }
@@ -99,9 +82,7 @@ function resolveSourcemap(
     case "inline":
       return "inline";
     case "external":
-      throw new SpecError(
-        `bundle.sourcemap "${configured}" would create extra files and is not supported in single-file mode`,
-      );
+      return "external";
   }
 }
 
@@ -111,16 +92,9 @@ function resolveAssets(
   const loader: Record<string, SupportedAssetLoader> = {};
 
   for (const [extension, assetLoader] of Object.entries(assets)) {
-    if (assetLoader !== "text" && assetLoader !== "json") {
-      throw new SpecError(
-        `bundle.assets loader "${assetLoader}" is not supported yet; use "text" or "json"`,
-      );
-    }
-
     const normalized = extension.startsWith(".") ? extension : `.${extension}`;
     loader[normalized] = assetLoader;
   }
 
   return loader;
 }
-

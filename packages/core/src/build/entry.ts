@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { detectFormat } from "@decli/schema";
 import type { CliConfig } from "@decli/schema";
@@ -9,6 +9,8 @@ import { splitHandlerRef } from "../runtime/handlers";
 export interface EntryOptions {
   config: CliConfig;
   configPath: string;
+  outputPath: string;
+  embedSpec: boolean;
   handlers: readonly string[];
   includes: readonly string[];
 }
@@ -26,8 +28,15 @@ export function generateEntry(options: EntryOptions): string {
     );
   }
 
+  const runtimeImports = ["runEmbedded", "StaticHandlerRegistry"];
+
+  if (!options.embedSpec) {
+    runtimeImports.push("loadConfig", "configSchema", "toIssues");
+    lines.push('import { dirname, resolve } from "node:path";');
+  }
+
   lines.push(
-    `import { runEmbedded, StaticHandlerRegistry } from ${JSON.stringify(runtime)};`,
+    `import { ${runtimeImports.join(", ")} } from ${JSON.stringify(runtime)};`,
   );
 
   options.handlers.forEach((ref, index) => {
@@ -62,15 +71,24 @@ export function generateEntry(options: EntryOptions): string {
     lines.push(`void [${includeBindings.join(", ")}];`);
   }
 
-  const format = detectFormat(options.configPath);
+  if (options.embedSpec) {
+    const format = detectFormat(options.configPath);
 
-  if (format === "typescript") {
-    lines.push(
-      `import * as configModule from ${JSON.stringify(toImportPath(options.configPath))};`,
-    );
-    lines.push("const config = configModule.default ?? configModule.config;");
+    if (format === "typescript") {
+      lines.push(
+        `import * as configModule from ${JSON.stringify(toImportPath(options.configPath))};`,
+      );
+      lines.push("const config = configModule.default ?? configModule.config;");
+    } else {
+      lines.push(`const config = ${JSON.stringify(options.config)};`);
+    }
   } else {
-    lines.push(`const config = ${JSON.stringify(options.config)};`);
+    const relativeConfig = toImportPath(
+      relative(dirname(options.outputPath), options.configPath),
+    );
+    lines.push(
+      `const configPath = resolve(dirname(resolve(process.argv[1] ?? ".")), ${JSON.stringify(relativeConfig)});`,
+    );
   }
 
   lines.push(
@@ -79,13 +97,46 @@ export function generateEntry(options: EntryOptions): string {
     ...handlerEntries,
     "]));",
     "",
-    "process.exitCode = await runEmbedded({",
-    "  config,",
-    "  handlers,",
-    "  argv: process.argv.slice(2),",
-    "});",
-    "",
   );
+
+  if (options.embedSpec) {
+    lines.push(
+      "async function main() {",
+      "  process.exitCode = await runEmbedded({",
+      "    config,",
+      "    handlers,",
+      "    argv: process.argv.slice(2),",
+      "  });",
+      "}",
+    );
+  } else {
+    lines.push(
+      "async function main() {",
+      "  try {",
+      "    const parsed = configSchema.safeParse(await loadConfig(configPath));",
+      "    if (!parsed.success) {",
+      "      const details = toIssues(parsed.error)",
+      '        .map((issue) => "  " + (issue.path || "<root>") + ": " + issue.message)',
+      '        .join("\\n");',
+      '      process.stderr.write("error: invalid configuration:\\n" + details + "\\n");',
+      "      process.exitCode = 2;",
+      "      return;",
+      "    }",
+      "    process.exitCode = await runEmbedded({",
+      "      config: parsed.data,",
+      "      handlers,",
+      "      configPath,",
+      "      argv: process.argv.slice(2),",
+      "    });",
+      "  } catch (error) {",
+      '    process.stderr.write("error: " + (error instanceof Error ? error.message : String(error)) + "\\n");',
+      "    process.exitCode = 2;",
+      "  }",
+      "}",
+    );
+  }
+
+  lines.push("", "void main();", "");
 
   return lines.join("\n");
 }

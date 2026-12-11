@@ -138,7 +138,7 @@ decli workflow resume ./workflow.json --run 0f5c2b1e-...
 
 | Команда | Назначение |
 |---|---|
-| `decli build --config <path>` | Собрать single-file ESM bundle |
+| `decli build --config <path>` | Собрать single-file ESM или CJS bundle |
 | `decli build --config <path> --no-minify` | Собрать без минификации |
 | `decli build --config <path> --sourcemap` | Добавить inline source map |
 | `bun packages/core/src/validate.ts <config...>` | Проверить конфиги |

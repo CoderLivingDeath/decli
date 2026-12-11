@@ -3,7 +3,7 @@ import { buildBundle } from "./build";
 
 const USAGE = `Usage: decli build --config <config> [options]
 
-Build a single-file ESM bundle.
+Build a single-file ESM or CJS bundle.
 
 Options:
   --config <path>   config file (required)

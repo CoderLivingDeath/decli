@@ -1,0 +1,4 @@
+<decli>
+  <config lang="json"><![CDATA[{}]]></config>
+  <script id="main" lang="ts"><![CDATA[export function run() {}]]></scrip>
+</decli>

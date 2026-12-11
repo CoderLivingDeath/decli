@@ -116,9 +116,9 @@ JSON не поддерживает `//` и висячие запятые, поэ
 | Поле | Тип | Обяз. | Описание |
 |---|---|---|---|
 | `description` | string | да | Строка в списке команд и в `--help` |
-| `handler` | string | да* | `./path/file.ts#export` — обработчик листовой команды |
+| `handler` | string | да* | `./path/file.ts#export` — обработчик листовой команды; в `.decli.xml` — `script:<id>#<export>` |
 | `commands` | object | да* | Вложенные команды: `имя → команда` (рекурсивно) |
-| `validate` | string | нет | `./path/file.ts#export` — валидатор команды |
+| `validate` | string | нет | `./path/file.ts#export` — валидатор команды; в `.decli.xml` — `script:<id>#<export>` |
 | `aliases` | string[] | нет | Синонимы имени внутри своей группы |
 | `args` | array | нет | Позиционные аргументы, порядок = порядок в массиве |
 | `options` | array | нет | Именованные опции |

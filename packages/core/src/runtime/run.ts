@@ -1,12 +1,15 @@
 import { dirname, resolve } from "node:path";
 import {
   configSchema,
+  detectFormat,
+  loadConfig,
+  loadXmlApplication,
+  toIssues,
   type CliConfig,
   type CommandSpec,
   type JsonValue,
+  type XmlScriptBody,
 } from "@decli/schema";
-import { loadConfig } from "@decli/schema";
-import { toIssues } from "@decli/schema";
 import { bindCommand } from "./bind";
 import { createContext, createRunContext } from "./context";
 import { CliError, SpecError, UsageError } from "./errors";
@@ -31,6 +34,7 @@ import { parseArguments } from "./parse";
 import type { Context, Sink } from "./types";
 import { runCommandValidator, runValueValidators } from "./validators";
 import { RUNNER_VERSION } from "./version";
+import { createXmlHandlerRegistry } from "./xml";
 import { StorageRegistry } from "../storage/registry";
 
 export interface RunnerOptions {
@@ -106,8 +110,8 @@ export async function runCli(options: RunOptions): Promise<number> {
   const configPath = resolve(cwd, options.configPath);
 
   try {
-    const raw = await loadConfigCatching(configPath);
-    const parsed = configSchema.safeParse(raw);
+    const loaded = await loadConfigCatching(configPath);
+    const parsed = configSchema.safeParse(loaded.raw);
 
     if (!parsed.success) {
       const details = toIssues(parsed.error)
@@ -116,11 +120,16 @@ export async function runCli(options: RunOptions): Promise<number> {
       throw new SpecError(`invalid configuration:\n${details}`);
     }
 
+    const handlers =
+      loaded.scripts === undefined
+        ? new HandlerRegistry(dirname(configPath))
+        : await createXmlHandlerRegistry(configPath, parsed.data, loaded.scripts);
+
     return runConfig(parsed.data, {
       ...options,
       cwd,
       configPath,
-      handlers: new HandlerRegistry(dirname(configPath)),
+      handlers,
     });
   } catch (error) {
     return reportFailure(error, {
@@ -354,9 +363,19 @@ function asStorageSpecError(error: unknown): SpecError {
   return new SpecError(`storage error: ${reason}`);
 }
 
-async function loadConfigCatching(configPath: string): Promise<unknown> {
+interface LoadedConfig {
+  readonly raw: unknown;
+  readonly scripts?: readonly XmlScriptBody[];
+}
+
+async function loadConfigCatching(configPath: string): Promise<LoadedConfig> {
   try {
-    return await loadConfig(configPath);
+    if (detectFormat(configPath) === "xml") {
+      const application = await loadXmlApplication(configPath);
+      return { raw: application.config, scripts: application.scripts };
+    }
+
+    return { raw: await loadConfig(configPath) };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new SpecError(`cannot load config "${configPath}": ${reason}`);

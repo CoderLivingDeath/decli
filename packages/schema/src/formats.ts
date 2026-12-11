@@ -3,8 +3,9 @@ import { dirname, extname, isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parse as parseToml } from "smol-toml";
 import { parse as parseYaml } from "yaml";
+import { parseXmlApplication, type XmlScriptBody } from "./xml";
 
-export type ConfigFormat = "json" | "toml" | "yaml" | "typescript";
+export type ConfigFormat = "json" | "toml" | "yaml" | "typescript" | "xml";
 
 export const INCLUDE_KEY = "$include";
 
@@ -22,7 +23,21 @@ const FORMAT_BY_EXTENSION: Record<string, ConfigFormat> = {
 };
 
 export function detectFormat(file: string): ConfigFormat | undefined {
+  if (file.toLowerCase().endsWith(".decli.xml")) {
+    return "xml";
+  }
+
   return FORMAT_BY_EXTENSION[extname(file).toLowerCase()];
+}
+
+export interface XmlApplication {
+  readonly config: unknown;
+  readonly scripts: readonly XmlScriptBody[];
+}
+
+/** Загружает `.decli.xml`: тело конфига и исходники скриптов. */
+export async function loadXmlApplication(file: string): Promise<XmlApplication> {
+  return loadXmlFile(resolve(file), []);
 }
 
 function stripBom(text: string): string {
@@ -60,8 +75,42 @@ async function loadConfigFile(
     );
   }
 
+  if (detectFormat(absolute) === "xml") {
+    const application = await loadXmlFile(absolute, stack);
+    return application.config;
+  }
+
   const raw = await readConfigFile(absolute);
   return resolveIncludes(raw, dirname(absolute), [...stack, absolute]);
+}
+
+async function loadXmlFile(
+  absolute: string,
+  stack: readonly string[],
+): Promise<XmlApplication> {
+  const source = stripBom(await readFile(absolute, "utf8"));
+  const document = parseXmlApplication(source);
+  const body = parseConfigSource(document.config.body, document.config.lang);
+  const config = await resolveIncludes(body, dirname(absolute), [
+    ...stack,
+    absolute,
+  ]);
+
+  return { config, scripts: document.scripts };
+}
+
+function parseConfigSource(source: string, format: ConfigFormat): unknown {
+  switch (format) {
+    case "json":
+      return JSON.parse(source);
+    case "toml":
+      return parseToml(source);
+    case "yaml":
+      return parseYaml(source);
+    case "typescript":
+    case "xml":
+      throw new Error(`unsupported XML config language: ${format}`);
+  }
 }
 
 async function readConfigFile(absolute: string): Promise<unknown> {
@@ -87,14 +136,7 @@ async function readConfigFile(absolute: string): Promise<unknown> {
 
   const source = stripBom(await readFile(absolute, "utf8"));
 
-  switch (format) {
-    case "json":
-      return JSON.parse(source);
-    case "toml":
-      return parseToml(source);
-    case "yaml":
-      return parseYaml(source);
-  }
+  return parseConfigSource(source, format);
 }
 
 async function resolveIncludes(

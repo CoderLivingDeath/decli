@@ -1,0 +1,4 @@
+<decli>
+  <config lang="json"><![CDATA[{"specVersion":1,"name":"missing","commands":{"ping":{"description":"Ping","handler":"script:main#run"}}}]]></config>
+  <script id="main" lang="ts"><![CDATA[export function other() {}]]></script>
+</decli>

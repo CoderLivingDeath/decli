@@ -1,0 +1,32 @@
+{
+  "specVersion": 1,
+  "name": "xml-cli",
+  "version": "1.0.0",
+  "description": "XML fixture",
+  "variables": {
+    "greeting": "Hello"
+  },
+  "commands": {
+    "greet": {
+      "description": "Greet somebody",
+      "handler": "./handlers/greet.ts#run",
+      "args": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "Person to greet",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "name": "code",
+          "long": "code",
+          "type": "int",
+          "description": "Exit code to return",
+          "default": 0
+        }
+      ]
+    }
+  }
+}

@@ -44,7 +44,11 @@ export type CommandValidator = (ctx: RunContext) => void | string | Promise<void
 
 /** Ссылка на обработчик в стиле JSON-формата. */
 export type HandlerRef = `./${string}#${string}` | `../${string}#${string}`;
-export type HandlerTarget = Handler | HandlerRef;
+
+/** Ссылка на скрипт внутри `.decli.xml`: `script:<id>#<export>`. */
+export type ScriptRef = `script:${string}#${string}`;
+
+export type HandlerTarget = Handler | HandlerRef | ScriptRef;
 
 export interface ArgSpec {
   name: string;

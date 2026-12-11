@@ -1,0 +1,5 @@
+<decli>
+  <config lang="json"><![CDATA[{"specVersion":1,"name":"dup","commands":{"ping":{"description":"Ping","handler":"script:main#ping"}}}]]></config>
+  <script id="main" lang="ts"><![CDATA[export function ping() {}]]></script>
+  <script id="main" lang="ts"><![CDATA[export function ping() {}]]></script>
+</decli>

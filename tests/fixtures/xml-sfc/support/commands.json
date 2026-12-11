@@ -1,0 +1,6 @@
+{
+  "ping": {
+    "description": "Ping",
+    "handler": "script:main#run"
+  }
+}

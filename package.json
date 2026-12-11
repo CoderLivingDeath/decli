@@ -14,7 +14,8 @@
     "./streaming": "./packages/streaming/src/index.ts",
     "./codecs": "./packages/codecs/src/index.ts",
     "./transports": "./packages/transports/src/index.ts",
-    "./workflow": "./packages/workflow/src/index.ts"
+    "./workflow": "./packages/workflow/src/index.ts",
+    "./generation": "./packages/generation/src/index.ts"
   },
   "bin": {
     "decli": "apps/client/src/bin/decli.ts"
@@ -46,6 +47,7 @@
   "dependencies": {
     "@decli/codecs": "workspace:*",
     "@decli/core": "workspace:*",
+    "@decli/generation": "workspace:*",
     "@decli/protocol": "workspace:*",
     "@decli/schema": "workspace:*",
     "@decli/streaming": "workspace:*",

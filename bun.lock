@@ -7,6 +7,7 @@
       "dependencies": {
         "@decli/codecs": "workspace:*",
         "@decli/core": "workspace:*",
+        "@decli/generation": "workspace:*",
         "@decli/protocol": "workspace:*",
         "@decli/schema": "workspace:*",
         "@decli/streaming": "workspace:*",
@@ -68,6 +69,14 @@
         "@decli/streaming": "workspace:*",
         "smol-toml": "^1.3.4",
         "yaml": "^2.8.1",
+      },
+    },
+    "packages/generation": {
+      "name": "@decli/generation",
+      "version": "0.1.0",
+      "dependencies": {
+        "@decli/schema": "workspace:*",
+        "@decli/workflow": "workspace:*",
       },
     },
     "packages/protocol": {
@@ -175,6 +184,8 @@
     "@decli/codecs": ["@decli/codecs@workspace:packages/codecs"],
 
     "@decli/core": ["@decli/core@workspace:packages/core"],
+
+    "@decli/generation": ["@decli/generation@workspace:packages/generation"],
 
     "@decli/protocol": ["@decli/protocol@workspace:packages/protocol"],
 

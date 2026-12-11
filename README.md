@@ -98,7 +98,8 @@ decli <config> <command> [args...] [options...]
 - `<config>` — первый позиционный аргумент, путь относительно `cwd`.
 - Формат определяется расширением: `.json`, `.toml`, `.yaml/.yml`, `.ts/.mts/.cts`, `.js/.mjs/.cjs`.
 - `--help`/`--version` **до** конфига относятся к раннеру, **после** — к описанному CLI.
-- Глобальные флаги: `-h/--help`, `-V/--version`, `-v/--verbose`, `-q/--quiet`.
+- Глобальные флаги: `-h/--help`, `-V/--version`, `-v/--verbose`, `-q/--quiet`, `--dry-run`.
+- `decli --watch <config> <command> ...` перезапускает команду при изменении конфига.
 
 ## Платформа
 

@@ -49,6 +49,7 @@ export const RESERVED_FLAGS = new Set([
   "--verbose",
   "-q",
   "--quiet",
+  "--dry-run",
 ]);
 
 /** Функция-обработчик: в TS-конфиге вместо строки-ссылки. */

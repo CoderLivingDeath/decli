@@ -19,6 +19,8 @@ export {
   type RunOptions,
   type RunnerOptions,
 } from "./runtime/run";
+export { watchCli, type WatchOptions } from "./runtime/watch";
+export { LOCALES, resolveLocale, type Locale } from "./runtime/i18n";
 export {
   executeRevision,
   type ExecuteRevisionOptions,

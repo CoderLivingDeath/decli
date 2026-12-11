@@ -1,11 +1,13 @@
 import type { CommandSpec, OptionSpec } from "@decli/schema";
 import { UsageError } from "./errors";
+import { t, type Locale } from "./i18n";
 
 export type RawOption = string[] | boolean;
 
 export interface GlobalFlags {
   verbose: boolean;
   quiet: boolean;
+  dryRun: boolean;
 }
 
 export interface RawArguments {
@@ -22,16 +24,18 @@ const GLOBAL_SHORT = new Map<string, keyof GlobalFlags>([
 const GLOBAL_LONG = new Map<string, keyof GlobalFlags>([
   ["verbose", "verbose"],
   ["quiet", "quiet"],
+  ["dry-run", "dryRun"],
 ]);
 
 /**
  * Разбирает argv, не зная типов: только сопоставление токенов с опциями.
- * Глобальные `-v/-q` распознаются в любом месте до `--`.
+ * Глобальные `-v/-q/--dry-run` распознаются в любом месте до `--`.
  */
 export function parseArguments(
   command: CommandSpec,
   tokens: readonly string[],
-  initialGlobals: GlobalFlags = { verbose: false, quiet: false },
+  initialGlobals: GlobalFlags = { verbose: false, quiet: false, dryRun: false },
+  locale: Locale = "en",
 ): RawArguments {
   const byShort = new Map<string, OptionSpec>();
   const byLong = new Map<string, OptionSpec>();
@@ -67,7 +71,7 @@ export function parseArguments(
   const takeValue = (flag: string): string => {
     const value = tokens[index];
     if (value === undefined) {
-      throw new UsageError(`option ${flag} requires a value`);
+      throw new UsageError(t(locale, "optionRequiresValue", flag));
     }
     index += 1;
     return value;
@@ -92,7 +96,7 @@ export function parseArguments(
 
       if (global !== undefined) {
         if (inline !== undefined) {
-          throw new UsageError(`option --${name} does not take a value`);
+          throw new UsageError(t(locale, "optionNoValue", `--${name}`));
         }
         globals[global] = true;
         continue;
@@ -107,15 +111,15 @@ export function parseArguments(
       }
 
       if (option === undefined) {
-        throw new UsageError(`unknown option '--${name}'`);
+        throw new UsageError(t(locale, "unknownOption", `--${name}`));
       }
 
       if (negated) {
         if (option.type !== "boolean") {
-          throw new UsageError(`option --${name} cannot be negated`);
+          throw new UsageError(t(locale, "optionCannotBeNegated", `--${name}`));
         }
         if (inline !== undefined) {
-          throw new UsageError(`option --${name} does not take a value`);
+          throw new UsageError(t(locale, "optionNoValue", `--${name}`));
         }
         store(option, false);
         continue;
@@ -123,7 +127,7 @@ export function parseArguments(
 
       if (option.type === "boolean") {
         if (inline !== undefined) {
-          throw new UsageError(`option --${name} does not take a value`);
+          throw new UsageError(t(locale, "optionNoValue", `--${name}`));
         }
         store(option, true);
         continue;
@@ -149,7 +153,7 @@ export function parseArguments(
         const option = byShort.get(char);
 
         if (option === undefined) {
-          throw new UsageError(`unknown option '-${char}'`);
+          throw new UsageError(t(locale, "unknownOption", `-${char}`));
         }
 
         if (option.type === "boolean") {

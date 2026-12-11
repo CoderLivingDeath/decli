@@ -36,7 +36,7 @@ StorageRegistry: resolve paths
    │  (создаётся до разбора argv)
    ▼
 resolveInvocation(argv)
-   │  global flags: -h/--help, -V/--version, -v/--verbose, -q/--quiet
+   │  global flags: -h/--help, -V/--version, -v/--verbose, -q/--quiet, --dry-run
    │  первый не-флаг = команда или алиас
    │  --help/--version → early exit без storage I/O
    ▼

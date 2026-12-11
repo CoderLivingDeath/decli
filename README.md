@@ -19,6 +19,7 @@
 - Сборка `decli build` в один ESM-файл без исходного конфига.
 - Публичный API для встраивания в другие Bun-приложения.
 - Streaming runtime: JSONL-протокол, сборка команд из событий и ревизии; библиотечные точки входа для stdio и HTTP без отдельной CLI-команды.
+- Workflow engine: последовательные шаги из команд конфигов, сохранение состояния после каждого шага и resume после прерывания.
 - CLI-валидатор конфигов и хранилищ.
 - Registry на PostgreSQL с публикацией, поиском, токенами и скачиванием пакетов.
 - Клиентские команды `pack`, `publish`, `login`, `search`, `install`, `list`, `uninstall`, `run`, `ui`.
@@ -123,6 +124,29 @@ Server Web UI registry доступен на `http://127.0.0.1:8080/ui`: кат�
 
 Локальный клиентский интерфейс запускается командой `decli ui` на `http://127.0.0.1:7373`. Сервер слушает только loopback, раздаёт проверенную UI-сборку из `DECLI_HOME/ui` (или `--ui-source`) и защищает `/api/v1` сессионным токеном; интерфейс показывает каталог, устанавливает пакеты и запускает команды через формы из спецификации.
 
+## Workflow
+
+Workflow — отдельный JSON/TOML/YAML/TS-документ, шаги которого вызывают команды существующих конфигов:
+
+```json
+{
+  "specVersion": 1,
+  "name": "release",
+  "config": "./cli.json",
+  "steps": [
+    { "id": "inspect", "command": "status" },
+    { "id": "verify", "command": "check", "args": { "target": "${steps.inspect.stdout}" } }
+  ]
+}
+```
+
+```bash
+bun apps/client/src/bin/decli.ts workflow run ./workflow.json
+bun apps/client/src/bin/decli.ts workflow resume ./workflow.json [--run <id>]
+```
+
+Шаги выполняются строго по порядку; состояние пишется после каждого шага в application-data каталог (`decli/workflows`), а не в проект. `resume` продолжает прерванный запуск с первого незавершённого шага. Коды выхода: `0` — все шаги выполнены, `1` — шаг завершился ошибкой, `2` — неверный workflow или состояние.
+
 ## Документация
 
 - [Команды](./docs/commands.md) — runtime, platform, build, registry, UI и разработка.
@@ -195,7 +219,8 @@ packages/
 ├── transports/   # @decli/transports: stdio и one-way HTTP
 ├── streaming/    # @decli/streaming: assembler, реестр команд, ревизии
 ├── sdk/          # @decli/sdk: дескрипторы команд и маппинг значений в argv
-└── ui-forms/     # @decli/ui-forms: формы из дескрипторов
+├── ui-forms/     # @decli/ui-forms: формы из дескрипторов
+└── workflow/     # @decli/workflow: workflow-документ, исполнение и состояние
 
 apps/
 ├── client/       # @decli/client: process entrypoint и platform-команды
@@ -215,6 +240,6 @@ tests/            # unit/integration тесты
 - Валидаторы и обработчики имеют полные права процесса; sandbox в v1 отсутствует.
 - `decli ui` поднимает loopback-сервер, раздаёт UI-сборку и отдаёт API v1: каталог, дескрипторы команд, install и запуск команд дочерним процессом с выводом и exit code как у `decli run`.
 - Нет разрешения зависимостей между пакетами, сборки мусора и каналов релизов.
-- Workflow engine и adaptive generation — будущие этапы.
+- Adaptive generation — будущий этап; workflow engine поддерживает только статические последовательные шаги.
 - TLS и reverse proxy не входят в `deploy/`: наружу публикуется только loopback-порт, для внешнего доступа нужен отдельный прокси.
 - `spec/schema.json` описывает уже раскрытый конфиг: файлы с `$include` проверяйте через `bun run validate`.

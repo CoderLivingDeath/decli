@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   mkdir,
+  readdir,
   readFile,
   rename,
   rm,
@@ -84,6 +85,59 @@ export function workflowStatePath(
   runId: string,
 ): string {
   return join(stateDir, workflowId, `${runId}.json`);
+}
+
+/** Новейший запуск workflow со статусом running; отсутствие каталога — не ошибка. */
+export async function findLatestRunningRun(
+  stateDir: string,
+  workflowId: string,
+): Promise<string | undefined> {
+  const dir = join(stateDir, workflowId);
+  let entries: string[];
+
+  try {
+    entries = await readdir(dir);
+  } catch (error) {
+    if (isMissing(error)) {
+      return undefined;
+    }
+
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new WorkflowStateError(
+      `cannot list workflow state "${dir}": ${reason}`,
+    );
+  }
+
+  let latest: { readonly runId: string; readonly updatedAt: string } | undefined;
+
+  for (const entry of entries) {
+    if (!entry.endsWith(".json")) {
+      continue;
+    }
+
+    try {
+      const raw = JSON.parse(
+        await readFile(join(dir, entry), "utf8"),
+      ) as Record<string, unknown>;
+
+      if (
+        raw.stateVersion !== STATE_VERSION ||
+        raw.workflowId !== workflowId ||
+        raw.status !== "running" ||
+        typeof raw.updatedAt !== "string"
+      ) {
+        continue;
+      }
+
+      if (latest === undefined || raw.updatedAt > latest.updatedAt) {
+        latest = { runId: entry.slice(0, -".json".length), updatedAt: raw.updatedAt };
+      }
+    } catch {
+      // Повреждённый или посторонний файл не мешает выбрать другой запуск.
+    }
+  }
+
+  return latest?.runId;
 }
 
 export async function pathExists(path: string): Promise<boolean> {

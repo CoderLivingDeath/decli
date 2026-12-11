@@ -1,6 +1,11 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { runCli } from "@decli/core";
+import {
+  resumeWorkflow,
+  runWorkflow,
+  type WorkflowResult,
+} from "@decli/workflow";
 import { boolFlag, parseArgs, stringFlag } from "./args";
 import { PlatformError, UsageError } from "./errors";
 import {
@@ -59,6 +64,7 @@ export const PLATFORM_VERBS = new Set([
   "uninstall",
   "run",
   "ui",
+  "workflow",
 ]);
 
 const UI_USAGE = `usage: decli ui [--host <loopback>] [--port <port>] [--ui-source <url>]
@@ -264,6 +270,74 @@ async function runCommand(argv: readonly string[], options: Required<PlatformOpt
   });
 }
 
+const WORKFLOW_USAGE = `usage: decli workflow run <workflow-file>
+       decli workflow resume <workflow-file> [--run <id>]
+`;
+
+function reportWorkflow(
+  result: WorkflowResult,
+  options: Required<PlatformOptions>,
+): void {
+  if (result.status === "invalid") {
+    options.stderr.write(`error: ${result.error ?? "invalid workflow"}\n`);
+    return;
+  }
+
+  const skipped = new Set(result.skipped ?? []);
+
+  for (const step of result.steps) {
+    const outcome = skipped.has(step.id) ? "skipped" : step.status;
+    options.stdout.write(`step ${step.id} ${outcome} (exit ${step.exitCode})\n`);
+  }
+
+  options.stdout.write(
+    `workflow ${result.workflowId} run ${result.runId} ${result.status}\n`,
+  );
+
+  if (result.status === "failed") {
+    const failed = result.steps.find((step) => step.id === result.failedStep);
+
+    if (failed !== undefined && failed.stderr.length > 0) {
+      options.stderr.write(failed.stderr);
+    }
+  }
+}
+
+async function workflowCommand(
+  argv: readonly string[],
+  options: Required<PlatformOptions>,
+): Promise<number> {
+  const args = parseArgs(argv);
+  const [sub, file, ...extra] = args.positionals;
+
+  if ((sub !== "run" && sub !== "resume") || file === undefined || extra.length > 0) {
+    throw new UsageError(WORKFLOW_USAGE);
+  }
+
+  const allowedFlags = sub === "resume" ? new Set(["run"]) : new Set<string>();
+
+  for (const flag of args.flags.keys()) {
+    if (!allowedFlags.has(flag)) {
+      throw new UsageError(`unknown option '--${flag}'\n${WORKFLOW_USAGE}`);
+    }
+  }
+
+  const runId = stringFlag(args, "run");
+  const workflowPath = resolve(options.cwd, file);
+  const result =
+    sub === "run"
+      ? await runWorkflow({ workflowPath, cwd: options.cwd, env: options.env })
+      : await resumeWorkflow({
+          workflowPath,
+          ...(runId === undefined ? {} : { runId }),
+          cwd: options.cwd,
+          env: options.env,
+        });
+
+  reportWorkflow(result, options);
+  return result.exitCode;
+}
+
 async function uiCommand(argv: readonly string[], options: Required<PlatformOptions>): Promise<number> {
   const args = parseArgs(argv, { booleans: ["help"] });
   if (boolFlag(args, "help")) {
@@ -344,6 +418,8 @@ export async function runPlatformCommand(
         return await runCommand(argv, resolved);
       case "ui":
         return await uiCommand(argv, resolved);
+      case "workflow":
+        return await workflowCommand(argv, resolved);
       default:
         throw new UsageError(`unknown platform command '${verb}'`);
     }

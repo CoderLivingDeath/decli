@@ -49,6 +49,8 @@ decli spec/example.json build ./manifest.json --out ./dist
 | `decli list` | Показать установленные пакеты |
 | `decli uninstall <name[@version]>` | Удалить установленный пакет |
 | `decli run <name[@version]> <command> [args...]` | Запустить команду установленного пакета |
+| `decli workflow run <workflow-file>` | Запустить workflow с новым run id |
+| `decli workflow resume <workflow-file> [--run <id>]` | Продолжить прерванный workflow |
 | `decli ui [--host <loopback>] [--port <port>] [--ui-source <url>]` | Поднять локальный клиентский интерфейс |
 
 Особенности:
@@ -61,6 +63,44 @@ decli spec/example.json build ./manifest.json --out ./dist
 - `decli ui` слушает только loopback: `127.0.0.1` (по умолчанию), `localhost` или `::1`; другой host — usage error с кодом `2`. Порт по умолчанию `7373`.
 - UI-сборка берётся из `--ui-source` / `DECLI_UI_SOURCE` или из проверенного кеша `DECLI_HOME/ui`. Вне loopback источник обязан использовать `https:`.
 - HTML содержит одноразовый `<meta name="decli-session">`; токен требуется в заголовке `X-Decli-Session` на каждом `/api/v1`-запросе и не пишется в логи или файлы.
+
+## Workflow
+
+Workflow-документ описывает последовательные шаги, которые вызывают команды существующих конфигов. Формат — JSON, TOML, YAML или TS; шаги ссылаются на конфиг через `config` (общий для workflow или отдельный у шага).
+
+```json
+{
+  "specVersion": 1,
+  "name": "release",
+  "config": "./cli.json",
+  "steps": [
+    { "id": "inspect", "command": "status" },
+    { "id": "prepare", "command": "bundle", "options": { "minify": true } },
+    { "id": "verify", "command": "check", "args": { "target": "${steps.prepare.stdout}" } }
+  ]
+}
+```
+
+```bash
+decli workflow run ./workflow.json
+decli workflow resume ./workflow.json
+decli workflow resume ./workflow.json --run 0f5c2b1e-...
+```
+
+- `run` всегда создаёт новый запуск и печатает его run id.
+- `resume` без `--run` продолжает самый свежий запуск этого workflow со статусом `running`; с `--run` — указанный.
+- Шаги выполняются строго по порядку; `args`/`options` переводятся в argv по описанию команды, а `${steps.<id>.exitCode|stdout|stderr}` подставляет результат более раннего шага.
+- Состояние лежит вне проекта: `%LOCALAPPDATA%\decli\workflows` (Windows), `~/Library/Application Support/decli/workflows` (macOS), `$XDG_DATA_HOME/decli/workflows` или `~/.local/share/decli/workflows` (Unix). Запуск хранится как `<workflow-id>/<run-id>.json` и пишется атомарно после каждого шага.
+- Повторный `resume` завершённого или failed-запуска отклоняется.
+- Публичный API: `runWorkflow` и `resumeWorkflow` из `decli/workflow`.
+
+Коды выхода workflow:
+
+| Код | Значение |
+|---|---|
+| `0` | Все шаги выполнены |
+| `1` | Шаг завершился с ненулевым кодом; следующие шаги не запускались |
+| `2` | Неверный workflow, команда, зависимость или ссылка, неизвестный run, несовместимое состояние |
 
 ## Сборка и валидация
 

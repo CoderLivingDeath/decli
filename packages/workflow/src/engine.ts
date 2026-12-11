@@ -13,6 +13,7 @@ import {
 import {
   assertRunId,
   defaultStateRoot,
+  findLatestRunningRun,
   pathExists,
   readStateFile,
   workflowStatePath,
@@ -37,6 +38,8 @@ export interface WorkflowResult {
   readonly status: "completed" | "failed" | "invalid";
   readonly exitCode: 0 | 1 | 2;
   readonly steps: readonly StepResult[];
+  /** Шаги, завершённые до этого вызова и пропущенные при resume. */
+  readonly skipped?: readonly string[];
   readonly failedStep?: string;
   readonly error?: string;
 }
@@ -113,18 +116,26 @@ export async function runWorkflow(options: WorkflowOptions): Promise<WorkflowRes
 export async function resumeWorkflow(
   options: WorkflowOptions,
 ): Promise<WorkflowResult> {
-  const runId = options.runId ?? "";
   let plan: WorkflowPlan | undefined;
+  let runId = options.runId ?? "";
 
   try {
-    if (runId.length === 0) {
-      throw new WorkflowStateError("resume requires a runId");
-    }
-
     plan = await prepareWorkflow(options.workflowPath);
-    assertRunId(runId);
 
     const stateDir = resolve(options.stateDir ?? defaultStateRoot());
+    const selected =
+      options.runId ??
+      (await findLatestRunningRun(stateDir, plan.definition.name));
+
+    if (selected === undefined) {
+      throw new WorkflowStateError(
+        `no running workflow run for "${plan.definition.name}" in "${stateDir}"`,
+      );
+    }
+
+    runId = selected;
+    assertRunId(runId);
+
     const path = workflowStatePath(stateDir, plan.definition.name, runId);
     const state = await readStateFile(path, {
       runId,
@@ -178,6 +189,8 @@ async function executePlan(
     }
   }
 
+  const skipped = [...completed.keys()];
+
   for (const step of plan.definition.steps) {
     if (completed.has(step.id)) {
       continue;
@@ -198,6 +211,7 @@ async function executePlan(
         status: "failed",
         exitCode: 1,
         steps: [...state.steps],
+        skipped,
         failedStep: step.id,
       };
     }
@@ -217,6 +231,7 @@ async function executePlan(
     status: "completed",
     exitCode: 0,
     steps: [...state.steps],
+    skipped,
   };
 }
 

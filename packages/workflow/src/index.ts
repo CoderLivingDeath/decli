@@ -15,6 +15,7 @@ export {
   STATE_VERSION,
   assertRunId,
   defaultStateRoot,
+  findLatestRunningRun,
   pathExists,
   readStateFile,
   workflowStatePath,

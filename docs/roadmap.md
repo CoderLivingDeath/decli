@@ -265,7 +265,7 @@ decli <config> <command> [args...] [options...]
 
 Платформенные команды используют зарезервированные глаголы:
 
-`install`, `uninstall`, `run`, `update`, `list`, `search`, `publish`, `login`, `logout`, `registry`, `ui`.
+`install`, `uninstall`, `run`, `update`, `list`, `search`, `publish`, `login`, `logout`, `registry`, `workflow`, `ui`.
 
 **Правило разрешения:** первый позиционный токен считается платформенной командой, только если он точно совпадает с зарезервированным глаголом **и** по этому пути нет файла. Иначе токен трактуется как путь к конфигу, как сегодня.
 

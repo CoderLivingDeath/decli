@@ -8,29 +8,29 @@
 
 ## 2. Generation request and response contracts
 
-- [ ] 2.1 Define `GenerationRequest` with `protocolVersion: 1`, `runId`, normalized `workflow` (name, digest, step id/command/source), `commands` catalogue, `history`, `lastResult`, `remainingSteps` and `limits`; verify the serializer emits exactly those keys.
-- [ ] 2.2 Build the request from the pinned plan and recorded results only: omit config paths, static input values, environment, working directory and absolute paths; cap each stream at 16 KiB and the request at 1 MiB, truncating oldest outputs first with `truncated: true`, and never drop ids, exit codes or the last result.
-- [ ] 2.3 Define the strict response envelope: `protocolVersion: 1`, `decision: "step"` with id, command, optional args/options/dependsOn and required rationale, or `decision: "stop"` with optional reason; reject unknown fields, unknown versions, prose, claimed status and revision selectors.
-- [ ] 2.4 Parse the response with the existing JSON/schema utilities, enforce the 256 KiB body cap and return a typed invalid-response error without executing anything.
+- [x] 2.1 Define `GenerationRequest` with `protocolVersion: 1`, `runId`, normalized `workflow` (name, digest, step id/command/source), `commands` catalogue, `history`, `lastResult`, `remainingSteps` and `limits`; verify the serializer emits exactly those keys.
+- [x] 2.2 Build the request from the pinned plan and recorded results only: omit config paths, static input values, environment, working directory and absolute paths; cap each stream at 16 KiB and the request at 1 MiB, truncating oldest outputs first with `truncated: true`, and never drop ids, exit codes or the last result.
+- [x] 2.3 Define the strict response envelope: `protocolVersion: 1`, `decision: "step"` with id, command, optional args/options/dependsOn and required rationale, or `decision: "stop"` with optional reason; reject unknown fields, unknown versions, prose, claimed status and revision selectors.
+- [x] 2.4 Parse the response with the existing JSON/schema utilities, enforce the 256 KiB body cap and return a typed invalid-response error without executing anything.
 
 ## 3. Adapter contract and HTTP adapter
 
-- [ ] 3.1 Export `GenerationAdapter` with one `propose(request, options)` call returning `unknown`, a stable `id`, a frozen request and an optional abort signal; export `createAdapter` and allow an adapter to be injected through `runAdaptiveWorkflow`.
+- [x] 3.1 Export `GenerationAdapter` with one `propose(request, options)` call returning `unknown`, a stable `id`, a frozen request and an optional abort signal; export `createAdapter` and allow an adapter to be injected through `runAdaptiveWorkflow`.
 - [x] 3.2 Implement `HttpGenerationAdapter`: `POST` JSON, `accept: application/json`, optional bearer token from `tokenEnv`, HTTPS for non-loopback, plain HTTP only for loopback hosts, `redirect: "error"`, timeout through `AbortSignal.timeout`, one attempt, and errors for non-2xx, non-JSON, oversized, timeout and network failure.
-- [ ] 3.3 Add a deterministic in-process test adapter that implements the same interface and produces scripted proposals and stop decisions without network access; verify it can be swapped for the HTTP adapter without changing validation or execution.
+- [x] 3.3 Add a deterministic in-process test adapter that implements the same interface and produces scripted proposals and stop decisions without network access; verify it can be swapped for the HTTP adapter without changing validation or execution.
 
 ## 4. Proposal validation and execution
 
-- [ ] 4.1 Extract the declared-step validator from `packages/workflow` and use it for generated steps so id, command, argument, option, dependency and `${steps.<id>.<field>}` reference rules have one implementation.
-- [ ] 4.2 Pin the workflow document and each config file digest at run start; before a generated step, verify the same snapshot and digests, reject a changed revision, and reject a proposal that tries to name a revision or digest.
-- [ ] 4.3 Append an accepted step after the last completed step, translate its inputs with the same argv builder, run it locally through `runCli`, capture its result with the existing 1 MiB cap and persist it through the stage-05 atomic state writer.
-- [ ] 4.4 Treat a generated step's non-zero exit code as a failed step: stop the run, run no later step, persist the result, set `failedStep` and exit `1`; treat an inner usage error (`2`) as a failed step, matching stage 05.
+- [x] 4.1 Extract the declared-step validator from `packages/workflow` and use it for generated steps so id, command, argument, option, dependency and `${steps.<id>.<field>}` reference rules have one implementation.
+- [x] 4.2 Pin the workflow document and each config file digest at run start; before a generated step, verify the same snapshot and digests, reject a changed revision, and reject a proposal that tries to name a revision or digest.
+- [x] 4.3 Append an accepted step after the last completed step, translate its inputs with the same argv builder, run it locally through `runCli`, capture its result with the existing 1 MiB cap and persist it through the stage-05 atomic state writer.
+- [x] 4.4 Treat a generated step's non-zero exit code as a failed step: stop the run, run no later step, persist the result, set `failedStep` and exit `1`; treat an inner usage error (`2`) as a failed step, matching stage 05.
 
 ## 5. Orchestration, stop and failure handling
 
-- [ ] 5.1 Implement the turn loop: declared steps first, then one request after each successful step while no stop is received and `maxSteps` is not reached; a stop completes with `0`; reaching the limit completes with `stopReason: "max-steps"` and no further request.
-- [ ] 5.2 Implement the failure taxonomy — adapter unavailable, timeout, non-2xx, oversized/non-JSON, malformed JSON, invalid envelope, rejected proposal and changed revision — with the completed results preserved, status `failed`, no invented `failedStep`, no rollback, no retry and exit `1`.
-- [ ] 5.3 Keep exit codes exact: `0` on stop or limit, `1` on a failed step or generation failure after the run started, `2` on an invalid document or generation block before the first step.
+- [x] 5.1 Implement the turn loop: declared steps first, then one request after each successful step while no stop is received and `maxSteps` is not reached; a stop completes with `0`; reaching the limit completes with `stopReason: "max-steps"` and no further request.
+- [x] 5.2 Implement the failure taxonomy — adapter unavailable, timeout, non-2xx, oversized/non-JSON, malformed JSON, invalid envelope, rejected proposal and changed revision — with the completed results preserved, status `failed`, no invented `failedStep`, no rollback, no retry and exit `1`.
+- [x] 5.3 Keep exit codes exact: `0` on stop or limit, `1` on a failed step or generation failure after the run started, `2` on an invalid document or generation block before the first step.
 
 ## 6. Entry points, report and documents
 

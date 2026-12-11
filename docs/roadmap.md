@@ -28,7 +28,7 @@
 | 03 | Web Interfaces | реализован | Клиентский и серверный веб-интерфейсы |
 | 04 | Streaming Runtime | реализован | Потоковое создание и ревизии команд |
 | 05 | Workflow Engine | реализован | Поэтапное исполнение с сохранением состояния |
-| 06 | Adaptive Generation | план | Генерация следующего шага по результату |
+| 06 | Adaptive Generation | реализован | Генерация следующего шага по результату |
 | 07 | Extended Distribution | план | CBOR, YAML, XML SFC, дополнительные транспорты |
 
 Порядок этапов (стрелка — следующий этап; техническая зависимость допускается только от более раннего этапа):
@@ -192,6 +192,8 @@ flowchart LR
 
 ### Этап 06. Adaptive Generation
 
+**Статус:** реализован (`packages/generation`); нормативные спеки зафиксированы изменением `add-adaptive-generation`.
+
 **MVP:**
 
 - Генерация следующего шага по результату предыдущего.
@@ -204,10 +206,10 @@ flowchart LR
 
 **Критерии завершения:**
 
-- [ ] Сервер формирует следующий шаг на основе результата исполнения и клиент его принимает.
-- [ ] Сгенерированный шаг проходит те же проверки ревизии, что и статический.
-- [ ] Отказ генератора не ломает уже исполненные шаги.
-- [ ] Контракт адаптера покрыт тестом с подставным провайдером.
+- [x] Сервер формирует следующий шаг на основе результата исполнения и клиент его принимает.
+- [x] Сгенерированный шаг проходит те же проверки ревизии, что и статический.
+- [x] Отказ генератора не ломает уже исполненные шаги.
+- [x] Контракт адаптера покрыт тестом с подставным провайдером.
 
 ### Этап 07. Extended Distribution
 
@@ -245,7 +247,7 @@ flowchart LR
 | 03 | `add-server-web-ui` | `web/server-ui`, `web/package-admin` | архив |
 | 04 | `add-streaming-protocol` | `streaming/events`, `streaming/assembler`, `streaming/revisions` | архив |
 | 05 | `add-workflow-engine` | `workflow/steps`, `workflow/state` | архив |
-| 06 | `add-adaptive-generation` | `generation/next-step`, `generation/ai-adapter` | план |
+| 06 | `add-adaptive-generation` | `generation/next-step`, `generation/ai-adapter` | архив |
 | 07 | `add-extended-codecs` | `streaming/cbor`, `streaming/yaml`, `streaming/events`, `distribution/xml-sfc`, `cli/config` | план |
 
 `distribution/package-format` и `distribution/install` закрыты в составе `add-registry-service` и `add-registry-client`; отдельные изменения `add-package-manifest` и `add-local-package-client` не требуются.

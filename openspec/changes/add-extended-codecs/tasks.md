@@ -3,15 +3,15 @@
 ## 1. Codec foundation and CBOR
 
 - [ ] 1.1 Define the shared codec boundary in `packages/codecs`: `encode(event) => Uint8Array`, incremental `decode(chunks) => events`, a stable codec error type with `code` and position, and explicit `codec: "jsonl" | "cbor" | "yaml"` selection defaulting to `jsonl`; keep the JSONL exports and behaviour unchanged.
-- [ ] 1.2 Implement the CBOR encoder: one definite-length item per event, shortest-form integers and lengths, UTF-8 text map keys, finite binary64 only for non-integers, insertion order preserved; reject values outside the accepted JSON data model.
-- [ ] 1.3 Implement the incremental CBOR decoder: read one item at a time with no outer array or length prefix, accept the JSON data model, reject tags, indefinite lengths, byte strings, bignums, other simple values, non-finite numbers and non-string map keys, cap an item at 1 MiB, fail terminally with `codec_malformed_item`, `codec_truncated_item`, `codec_unsupported_item` or `codec_item_too_long` and report the 1-based item index plus byte offset.
+- [x] 1.2 Implement the CBOR encoder: one definite-length item per event, shortest-form integers and lengths, UTF-8 text map keys, finite binary64 only for non-integers, insertion order preserved; reject values outside the accepted JSON data model.
+- [x] 1.3 Implement the incremental CBOR decoder: read one item at a time with no outer array or length prefix, accept the JSON data model, reject tags, indefinite lengths, byte strings, bignums, other simple values, non-finite numbers and non-string map keys, cap an item at 1 MiB, fail terminally with `codec_malformed_item`, `codec_truncated_item`, `codec_unsupported_item` or `codec_item_too_long` and report the 1-based item index plus byte offset.
 - [ ] 1.4 Declare `codec.cbor` in the handshake capability set and select CBOR from `application/cbor-seq`; verify an unannounced CBOR stream is rejected before decoding and a JSONL stream is unaffected.
 
 ## 2. YAML stream
 
-- [ ] 2.1 Implement the YAML encoder: one document per event, `---\n` before each document, no `...`, JSON-compatible scalars quoted where the plain form could change type.
-- [ ] 2.2 Implement the YAML decoder with the existing `yaml` dependency and the core schema: require a mapping per document, ignore empty documents, reject custom tags, anchors, aliases, merge keys, duplicate keys and non-JSON constructs (timestamp, binary, set, ordered map, complex key) without constructing application objects, and report the 1-based document index.
-- [ ] 2.3 Cap one document at 1 MiB and stop the stream on the first failure with `codec_malformed_document`, `codec_unsupported_construct`, `codec_duplicate_key` or `codec_document_too_long`; apply no later document.
+- [x] 2.1 Implement the YAML encoder: one document per event, `---\n` before each document, no `...`, JSON-compatible scalars quoted where the plain form could change type.
+- [x] 2.2 Implement the YAML decoder with the existing `yaml` dependency and the core schema: require a mapping per document, ignore empty documents, reject custom tags, anchors, aliases, merge keys, duplicate keys and non-JSON constructs (timestamp, binary, set, ordered map, complex key) without constructing application objects, and report the 1-based document index.
+- [x] 2.3 Cap one document at 1 MiB and stop the stream on the first failure with `codec_malformed_document`, `codec_unsupported_construct`, `codec_duplicate_key` or `codec_document_too_long`; apply no later document.
 - [ ] 2.4 Declare `codec.yaml` and select it from `application/yaml`; verify a stream with a mix of valid events and a rejected document applies only the events before the failure.
 
 ## 3. XML single-file application

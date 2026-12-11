@@ -8,6 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@decli/protocol": "workspace:*"
+    "@decli/protocol": "workspace:*",
+    "yaml": "^2.8.1"
   }
 }

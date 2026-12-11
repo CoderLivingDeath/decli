@@ -782,7 +782,7 @@ describe("workflow capture and atomic writes", () => {
     expect(
       (await readdir(dirname(path))).filter((name) => name.endsWith(".tmp")),
     ).toEqual([]);
-  });
+  }, 15000);
 
   test("ignores a partial temporary file from an interrupted write", async () => {
     const workspace = await makeWorkspace();

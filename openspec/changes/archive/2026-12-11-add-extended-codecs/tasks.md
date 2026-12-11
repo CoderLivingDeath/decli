@@ -16,12 +16,12 @@
 
 ## 3. XML single-file application
 
-- [ ] 3.1 Route `.decli.xml` to a dedicated XML SFC loader before the standalone config extension table; keep plain `.xml` and every other unsupported extension a specification error with exit `2`.
-- [ ] 3.2 Implement the strict XML subset parser: optional XML declaration, comments and whitespace; exactly one `<decli>` root with no attributes; exactly one `<config lang="json|toml|yaml">` followed by zero or more `<script id="..." lang="ts|js">`; one CDATA body per element; no namespaces, DOCTYPE, ENTITY, external references or extra processing instructions; reject non-whitespace text outside CDATA, nested elements, empty bodies, duplicated or missing config with `xml_parse_error`, `xml_structure_error` or `xml_unsupported_construct` including line and column.
-- [ ] 3.3 Parse the config body with the declared syntax, expand `$include` relative to the XML file's directory, validate it with the same strict schema, and keep `type: "path"` and storage base rules unchanged.
-- [ ] 3.4 Implement `script:<id>#<export>` references: kebab-case unique `id`, identifier `export`, virtual module per script typed by `lang`, all scripts parsed and registered before references resolve, missing id or export a `2` error, import resolution relative to the XML file, and a sealed read-only module registry that no handler can replace.
-- [ ] 3.5 Enforce 8 MiB per document and 1 MiB per CDATA body; parse and validate the whole document before producing a specification; reject truncated files, unclosed tags and unterminated CDATA with exit `2` and no registered command or executed handler.
-- [ ] 3.6 Prove equivalence: the XML fixture and the separate-file pair produce the same normalized specification and sealed exports, and run with the same help output, binding and exit codes.
+- [x] 3.1 Route `.decli.xml` to a dedicated XML SFC loader before the standalone config extension table; keep plain `.xml` and every other unsupported extension a specification error with exit `2`.
+- [x] 3.2 Implement the strict XML subset parser: optional XML declaration, comments and whitespace; exactly one `<decli>` root with no attributes; exactly one `<config lang="json|toml|yaml">` followed by zero or more `<script id="..." lang="ts|js">`; one CDATA body per element; no namespaces, DOCTYPE, ENTITY, external references or extra processing instructions; reject non-whitespace text outside CDATA, nested elements, empty bodies, duplicated or missing config with `xml_parse_error`, `xml_structure_error` or `xml_unsupported_construct` including line and column.
+- [x] 3.3 Parse the config body with the declared syntax, expand `$include` relative to the XML file's directory, validate it with the same strict schema, and keep `type: "path"` and storage base rules unchanged.
+- [x] 3.4 Implement `script:<id>#<export>` references: kebab-case unique `id`, identifier `export`, virtual module per script typed by `lang`, all scripts parsed and registered before references resolve, missing id or export a `2` error, import resolution relative to the XML file, and a sealed read-only module registry that no handler can replace.
+- [x] 3.5 Enforce 8 MiB per document and 1 MiB per CDATA body; parse and validate the whole document before producing a specification; reject truncated files, unclosed tags and unterminated CDATA with exit `2` and no registered command or executed handler.
+- [x] 3.6 Prove equivalence: the XML fixture and the separate-file pair produce the same normalized specification and sealed exports, and run with the same help output, binding and exit codes.
 
 ## 4. SSE and WebSocket bindings
 
@@ -38,8 +38,8 @@
 - [x] 5.4 Add malformed-input fixtures for every codec, XML loader and transport rejection path listed in the design error table, and assert the stable code, position, exit code or HTTP status.
 - [x] 5.5 Keep codec tests offline: they consume byte buffers and open no socket; only transport tests may bind an in-process loopback server on `127.0.0.1`.
 - [x] 5.6 Document codec selection, content types, capabilities, CBOR and YAML profiles, the XML grammar and `script:<id>#<export>` references, SSE and WebSocket framing, limits and the offline guarantee; keep `docs/commands.md` current.
-- [ ] 5.7 Run `bun x tsc --noEmit`, `bun test tests` and `openspec validate --all --strict`; verify the stage-04 and stage-05 regression tests still pass and the JSONL default is unchanged.
-- [ ] 5.8 Scope guard: add no new dependency, no additional configuration format, no execution policy and no sandbox; untrusted-code isolation stays in the separate `add-execution-sandbox` task, and no code outside the listed packages, tests and docs changes.
+- [x] 5.7 Run `bun x tsc --noEmit`, `bun test tests` and `openspec validate --all --strict`; verify the stage-04 and stage-05 regression tests still pass and the JSONL default is unchanged.
+- [x] 5.8 Scope guard: add no new dependency, no additional configuration format, no execution policy and no sandbox; untrusted-code isolation stays in the separate `add-execution-sandbox` task, and no code outside the listed packages, tests and docs changes.
 
 ## Criterion coverage
 

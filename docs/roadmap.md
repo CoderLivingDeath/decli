@@ -29,7 +29,7 @@
 | 04 | Streaming Runtime | реализован | Потоковое создание и ревизии команд |
 | 05 | Workflow Engine | реализован | Поэтапное исполнение с сохранением состояния |
 | 06 | Adaptive Generation | реализован | Генерация следующего шага по результату |
-| 07 | Extended Distribution | план | CBOR, YAML, XML SFC, дополнительные транспорты |
+| 07 | Extended Distribution | реализован | CBOR, YAML, XML SFC, дополнительные транспорты |
 
 Порядок этапов (стрелка — следующий этап; техническая зависимость допускается только от более раннего этапа):
 
@@ -213,6 +213,8 @@ flowchart LR
 
 ### Этап 07. Extended Distribution
 
+**Статус:** реализован (`packages/codecs`, `packages/schema`, `packages/transports`, `packages/protocol`); нормативные спеки зафиксированы изменением `add-extended-codecs`.
+
 **MVP:**
 
 - CBOR sequences и YAML stream как кодеки того же конверта событий.
@@ -227,10 +229,10 @@ flowchart LR
 
 **Критерии завершения:**
 
-- [ ] JSONL, CBOR и YAML дают одинаковые события после декодирования.
-- [ ] XML SFC-приложение запускается без отдельных файлов конфигурации и скриптов.
-- [ ] SSE и WebSocket передают тот же поток, что stdio и HTTP streaming.
-- [ ] Тесты кодеков не требуют сети.
+- [x] JSONL, CBOR и YAML дают одинаковые события после декодирования.
+- [x] XML SFC-приложение запускается без отдельных файлов конфигурации и скриптов.
+- [x] SSE и WebSocket передают тот же поток, что stdio и HTTP streaming.
+- [x] Тесты кодеков не требуют сети.
 
 ## 4. Изменения по этапам
 
@@ -248,7 +250,7 @@ flowchart LR
 | 04 | `add-streaming-protocol` | `streaming/events`, `streaming/assembler`, `streaming/revisions` | архив |
 | 05 | `add-workflow-engine` | `workflow/steps`, `workflow/state` | архив |
 | 06 | `add-adaptive-generation` | `generation/next-step`, `generation/ai-adapter` | архив |
-| 07 | `add-extended-codecs` | `streaming/cbor`, `streaming/yaml`, `streaming/events`, `distribution/xml-sfc`, `cli/config` | план |
+| 07 | `add-extended-codecs` | `streaming/cbor`, `streaming/yaml`, `streaming/events`, `distribution/xml-sfc`, `cli/config` | архив |
 
 `distribution/package-format` и `distribution/install` закрыты в составе `add-registry-service` и `add-registry-client`; отдельные изменения `add-package-manifest` и `add-local-package-client` не требуются.
 Тестовый стенд платформы закрыт тестами этапа 02, поэтому отдельное изменение `add-platform-test-harness` не требуется.

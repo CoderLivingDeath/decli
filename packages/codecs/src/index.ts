@@ -1,4 +1,21 @@
 export {
+  DEFAULT_CODEC,
+  createCodec,
+  decodeStream,
+  encodeEvent,
+  isCodecName,
+  resolveCodec,
+  type Codec,
+  type CodecName,
+  type CodecOptions,
+  type DecodedEvent,
+} from "./codec";
+export {
+  CodecError,
+  CodecNotAnnouncedError,
+  CodecSelectionError,
+} from "./errors";
+export {
   CborDecodeError,
   CborDecoder,
   CborEncodeError,

@@ -18,6 +18,14 @@ export function readCodecFixture(name: string): string {
   );
 }
 
+export function readCodecBytes(name: string): Uint8Array {
+  return new Uint8Array(
+    readFileSync(
+      fileURLToPath(new URL(`../fixtures/codecs/${name}`, import.meta.url)),
+    ),
+  );
+}
+
 export function streamEvents(): StreamEvent[] {
   return JSON.parse(readCodecFixture("stream-events.json")) as StreamEvent[];
 }

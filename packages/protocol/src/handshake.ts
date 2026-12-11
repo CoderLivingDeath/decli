@@ -59,9 +59,32 @@ function knownNamespace(type: string): boolean {
   return (EVENT_NAMESPACES as readonly string[]).includes(type.slice(0, dot));
 }
 
-/** Незнакомые возможности игнорируются и не допускают типы событий. */
+/** Кодеки, которые можно объявить в handshake; JSONL не требует capability. */
+export type CodecCapabilityName = "cbor" | "yaml";
+
+const CODEC_CAPABILITY = /^codec\.(cbor|yaml)$/;
+
+export function codecCapability(codec: CodecCapabilityName): string {
+  return `codec.${codec}`;
+}
+
+export function isCodecCapability(capability: string): boolean {
+  return CODEC_CAPABILITY.test(capability);
+}
+
+/** Потребитель принимает объявленный кодек только при точном совпадении capability. */
+export function announcesCodec(
+  capabilities: CapabilitySet,
+  codec: CodecCapabilityName,
+): boolean {
+  return capabilities.includes(codecCapability(codec));
+}
+
+/** Незнакомые возможности игнорируются; кодеки сохраняются, но не допускают типы событий. */
 export function negotiateCapabilities(announced: CapabilitySet): string[] {
-  return announced.filter((capability) => knownNamespace(capability));
+  return announced.filter(
+    (capability) => knownNamespace(capability) || isCodecCapability(capability),
+  );
 }
 
 function matchesCapability(type: string, capability: string): boolean {
@@ -79,7 +102,10 @@ export function isAcceptedEventType(
     return true;
   }
 
-  return capabilities.some((capability) => matchesCapability(type, capability));
+  return capabilities.some(
+    (capability) =>
+      !isCodecCapability(capability) && matchesCapability(type, capability),
+  );
 }
 
 function readHelloPayload(value: unknown): StreamHelloPayload | undefined {

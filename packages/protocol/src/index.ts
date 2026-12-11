@@ -12,11 +12,15 @@ export { ProtocolError, type ProtocolErrorCode, type ProtocolErrorContext } from
 export {
   PROTOCOL_VERSION,
   StreamSession,
+  announcesCodec,
+  codecCapability,
   isAcceptedEventType,
+  isCodecCapability,
   isCompatibleProtocolVersion,
   negotiateCapabilities,
   parseProtocolVersion,
   parseStreamHello,
+  type CodecCapabilityName,
   type StreamAcceptance,
   type StreamSessionOptions,
 } from "./handshake";

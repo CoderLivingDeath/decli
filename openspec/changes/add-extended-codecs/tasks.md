@@ -2,17 +2,17 @@
 
 ## 1. Codec foundation and CBOR
 
-- [ ] 1.1 Define the shared codec boundary in `packages/codecs`: `encode(event) => Uint8Array`, incremental `decode(chunks) => events`, a stable codec error type with `code` and position, and explicit `codec: "jsonl" | "cbor" | "yaml"` selection defaulting to `jsonl`; keep the JSONL exports and behaviour unchanged.
+- [x] 1.1 Define the shared codec boundary in `packages/codecs`: `encode(event) => Uint8Array`, incremental `decode(chunks) => events`, a stable codec error type with `code` and position, and explicit `codec: "jsonl" | "cbor" | "yaml"` selection defaulting to `jsonl`; keep the JSONL exports and behaviour unchanged.
 - [x] 1.2 Implement the CBOR encoder: one definite-length item per event, shortest-form integers and lengths, UTF-8 text map keys, finite binary64 only for non-integers, insertion order preserved; reject values outside the accepted JSON data model.
 - [x] 1.3 Implement the incremental CBOR decoder: read one item at a time with no outer array or length prefix, accept the JSON data model, reject tags, indefinite lengths, byte strings, bignums, other simple values, non-finite numbers and non-string map keys, cap an item at 1 MiB, fail terminally with `codec_malformed_item`, `codec_truncated_item`, `codec_unsupported_item` or `codec_item_too_long` and report the 1-based item index plus byte offset.
-- [ ] 1.4 Declare `codec.cbor` in the handshake capability set and select CBOR from `application/cbor-seq`; verify an unannounced CBOR stream is rejected before decoding and a JSONL stream is unaffected.
+- [x] 1.4 Declare `codec.cbor` in the handshake capability set and select CBOR from `application/cbor-seq`; verify an unannounced CBOR stream is rejected before decoding and a JSONL stream is unaffected.
 
 ## 2. YAML stream
 
 - [x] 2.1 Implement the YAML encoder: one document per event, `---\n` before each document, no `...`, JSON-compatible scalars quoted where the plain form could change type.
 - [x] 2.2 Implement the YAML decoder with the existing `yaml` dependency and the core schema: require a mapping per document, ignore empty documents, reject custom tags, anchors, aliases, merge keys, duplicate keys and non-JSON constructs (timestamp, binary, set, ordered map, complex key) without constructing application objects, and report the 1-based document index.
 - [x] 2.3 Cap one document at 1 MiB and stop the stream on the first failure with `codec_malformed_document`, `codec_unsupported_construct`, `codec_duplicate_key` or `codec_document_too_long`; apply no later document.
-- [ ] 2.4 Declare `codec.yaml` and select it from `application/yaml`; verify a stream with a mix of valid events and a rejected document applies only the events before the failure.
+- [x] 2.4 Declare `codec.yaml` and select it from `application/yaml`; verify a stream with a mix of valid events and a rejected document applies only the events before the failure.
 
 ## 3. XML single-file application
 
@@ -35,9 +35,9 @@
 - [x] 5.1 Add one shared event fixture (handshake, CLI and command creation, script chunks, seal, bind, commit, summary) and assert JSONL, CBOR and YAML decode to deeply equal events with one event per item or document.
 - [x] 5.2 Assert validation parity: an injected sequence gap, duplicate event id and unknown event type fail with the same assembler code and applied-event count for all three codecs.
 - [x] 5.3 Deliver one fixture over stdio, HTTP, SSE and WebSocket and assert identical committed commands, revision digests and terminal summary.
-- [ ] 5.4 Add malformed-input fixtures for every codec, XML loader and transport rejection path listed in the design error table, and assert the stable code, position, exit code or HTTP status.
+- [x] 5.4 Add malformed-input fixtures for every codec, XML loader and transport rejection path listed in the design error table, and assert the stable code, position, exit code or HTTP status.
 - [x] 5.5 Keep codec tests offline: they consume byte buffers and open no socket; only transport tests may bind an in-process loopback server on `127.0.0.1`.
-- [ ] 5.6 Document codec selection, content types, capabilities, CBOR and YAML profiles, the XML grammar and `script:<id>#<export>` references, SSE and WebSocket framing, limits and the offline guarantee; keep `docs/commands.md` current.
+- [x] 5.6 Document codec selection, content types, capabilities, CBOR and YAML profiles, the XML grammar and `script:<id>#<export>` references, SSE and WebSocket framing, limits and the offline guarantee; keep `docs/commands.md` current.
 - [ ] 5.7 Run `bun x tsc --noEmit`, `bun test tests` and `openspec validate --all --strict`; verify the stage-04 and stage-05 regression tests still pass and the JSONL default is unchanged.
 - [ ] 5.8 Scope guard: add no new dependency, no additional configuration format, no execution policy and no sandbox; untrusted-code isolation stays in the separate `add-execution-sandbox` task, and no code outside the listed packages, tests and docs changes.
 

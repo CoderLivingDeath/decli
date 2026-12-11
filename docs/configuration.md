@@ -220,7 +220,52 @@ export async function run(ctx: RunContext): Promise<void | number> {
 | `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs` | TypeScript/JavaScript |
 | `.decli.xml` | XML single-file application (XML SFC) |
 
-`.decli.xml` — один документ `<decli>` с телом конфига в CDATA и скриптами; ссылки на них имеют вид `script:<id>#<export>`. Обычный `.xml` не является конфигом.
+### XML single-file application (`.decli.xml`)
+
+`.decli.xml` — не отдельный синтаксис конфига, а один файл, в котором лежат обычный JSON/TOML/YAML-конфиг и его TypeScript/JavaScript-скрипты. Обычный `.xml` не является конфигом и отклоняется с кодом `2`.
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<decli>
+  <config lang="yaml"><![CDATA[
+specVersion: 1
+name: hello
+commands:
+  greet:
+    description: Greet somebody
+    handler: "script:main#greet"
+  ]]></config>
+  <script id="main" lang="ts"><![CDATA[
+export function greet(ctx) {
+  return `Hello ${String(ctx.namedArgs.name)}\n`;
+}
+  ]]></script>
+</decli>
+```
+
+Грамматика:
+
+- Один необязательный XML declaration, комментарии и пробелы; ровно один корень `<decli>` без атрибутов.
+- Внутри ровно один `<config lang="json|toml|yaml">`, затем ноль или больше `<script id="..." lang="ts|js">`.
+- У `<config>` ровно один атрибут `lang`; у `<script>` ровно `id` и `lang`. Лишние атрибуты — ошибка структуры.
+- Тело каждого элемента — ровно одна CDATA-секция; пустое тело, вложенные элементы, вторая CDATA и непустой текст вне CDATA отклоняются.
+- `id` скрипта — `^[a-z][a-z0-9-]*$`, уникальный в документе.
+- Пространства имён, DOCTYPE, ENTITY, XInclude, XSLT и внешние ссылки не поддерживаются; сущности не раскрываются, ничего не загружается по сети.
+- Тело конфига парсится объявленным синтаксисом, проходит ту же строгую схему и поддерживает `$include` относительно каталога XML-файла.
+- `handler`, `validate` и валидаторы аргументов/опций в XML-конфиге ссылаются на скрипт как `script:<id>#<export>`; `export` — `^[A-Za-z_$][A-Za-z0-9_$]*$`. Все скрипты компилируются и регистрируются до разрешения ссылок; неизвестный `id` или отсутствующий экспорт — ошибка `2` до запуска handler'а.
+- Импорты внутри скрипта резолвятся относительно каталога XML-файла; `script:<id>` нельзя использовать как module specifier.
+- Значения `type: "path"` и storages сохраняют обычные правила базы (`cwd`/конфиг), а не перебазируются на XML-каталог.
+
+Пределы и ошибки:
+
+| Предел | Значение |
+|---|---|
+| Документ `.decli.xml` | 8 MiB |
+| Одно CDATA-тело | 1 MiB |
+
+Коды ошибок загрузки: `xml_parse_error` (строка и колонка), `xml_structure_error` (элемент и позиция), `xml_unsupported_construct`, `xml_limit_exceeded`, `xml_script_error`. Любая из них — specification error с кодом выхода `2`; частично разобранный документ не регистрирует команды и не запускает handler.
+
+XML-приложение и эквивалентный проект из отдельных файлов дают одинаковую нормализованную спецификацию, help, binding и коды выхода.
 
 TS/JS-конфиг должен экспортировать `default` или именованный `config`:
 

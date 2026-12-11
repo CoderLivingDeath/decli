@@ -1,4 +1,5 @@
 import type { StreamEvent } from "@decli/protocol";
+import { NDJSON_MEDIA_TYPE, acceptRanges } from "./media";
 
 /** Media type SSE-ответа той же one-way сессии. */
 export const SSE_MEDIA_TYPE = "text/event-stream";
@@ -8,30 +9,18 @@ export const SSE_EVENT = "decli";
 
 export type StreamEncoding = "ndjson" | "sse";
 
-function ranges(request: Request): string[] {
-  const header = request.headers.get("accept");
-
-  if (header === null || header.trim() === "") {
-    return [];
-  }
-
-  return header
-    .split(",")
-    .map((item) => item.split(";")[0]?.trim().toLowerCase() ?? "");
-}
-
 /** Явный `text/event-stream` в accept выбирает SSE. */
 export function acceptsSse(request: Request): boolean {
-  return ranges(request).includes(SSE_MEDIA_TYPE);
+  return acceptRanges(request.headers.get("accept")).includes(SSE_MEDIA_TYPE);
 }
 
 /** NDJSON допустим по умолчанию и по wildcard; остальное — `406`. */
 export function acceptsNdjson(request: Request): boolean {
-  const values = ranges(request);
+  const values = acceptRanges(request.headers.get("accept"));
 
   return (
     values.length === 0 ||
-    values.includes("application/x-ndjson") ||
+    values.includes(NDJSON_MEDIA_TYPE) ||
     values.includes("application/*") ||
     values.includes("*/*")
   );

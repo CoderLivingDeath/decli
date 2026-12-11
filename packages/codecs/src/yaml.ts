@@ -8,6 +8,7 @@ import {
   parseAllDocuments,
 } from "yaml";
 import type { StreamEvent } from "@decli/protocol";
+import { CodecError } from "./errors";
 
 /** Код ошибки кодека, переносимый в `stream.error`. */
 export type YamlErrorCode =
@@ -20,7 +21,7 @@ export type YamlErrorCode =
 export const MAX_YAML_DOCUMENT_BYTES = 1024 * 1024;
 
 /** Ошибка разбора YAML: 1-based индекс документа. */
-export class YamlDecodeError extends Error {
+export class YamlDecodeError extends CodecError {
   readonly code: YamlErrorCode;
   readonly document: number;
 
@@ -33,7 +34,7 @@ export class YamlDecodeError extends Error {
 }
 
 /** Ошибка кодирования значения вне принятой JSON-модели данных. */
-export class YamlEncodeError extends Error {
+export class YamlEncodeError extends CodecError {
   readonly code = "codec_unsupported_construct" as const;
 
   constructor(message: string) {

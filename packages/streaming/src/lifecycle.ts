@@ -69,6 +69,7 @@ export type AssemblyErrorCode =
   | "chunk_too_long"
   | "line_too_long"
   | "codec_malformed_line"
+  | "codec_unsupported_construct"
   | "revision_digest_mismatch"
   | "revision_signature_required"
   | "revision_key_unknown"

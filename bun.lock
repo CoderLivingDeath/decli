@@ -45,6 +45,13 @@
       "name": "@decli/registry",
       "version": "0.1.0",
     },
+    "packages/codecs": {
+      "name": "@decli/codecs",
+      "version": "0.1.0",
+      "dependencies": {
+        "@decli/protocol": "workspace:*",
+      },
+    },
     "packages/core": {
       "name": "@decli/core",
       "version": "0.1.0",
@@ -80,6 +87,14 @@
       "dependencies": {
         "@decli/protocol": "workspace:*",
         "@decli/schema": "workspace:*",
+      },
+    },
+    "packages/transports": {
+      "name": "@decli/transports",
+      "version": "0.1.0",
+      "dependencies": {
+        "@decli/codecs": "workspace:*",
+        "@decli/protocol": "workspace:*",
       },
     },
     "packages/ui-forms": {
@@ -139,6 +154,8 @@
 
     "@decli/client-web": ["@decli/client-web@workspace:apps/client-web"],
 
+    "@decli/codecs": ["@decli/codecs@workspace:packages/codecs"],
+
     "@decli/core": ["@decli/core@workspace:packages/core"],
 
     "@decli/protocol": ["@decli/protocol@workspace:packages/protocol"],
@@ -150,6 +167,8 @@
     "@decli/sdk": ["@decli/sdk@workspace:packages/sdk"],
 
     "@decli/streaming": ["@decli/streaming@workspace:packages/streaming"],
+
+    "@decli/transports": ["@decli/transports@workspace:packages/transports"],
 
     "@decli/ui-forms": ["@decli/ui-forms@workspace:packages/ui-forms"],
 

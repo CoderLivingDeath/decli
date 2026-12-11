@@ -1,0 +1,5 @@
+{"seq":1,"type":"stream.hello","id":"hello-1","payload":{"streamId":"stream-1","protocolVersion":"1.0.0","capabilities":["execution.*","command.commit"]}}
+
+{"seq":2,"type":"command.create","id":"command-1","payload":{"commandId":"status","spec":{"name":"status","description":"Показать статус"}}}
+{"seq":3,"type":"script.append","id":"append-1","replyTo":"command-1","payload":{"commandId":"status","scriptId":"status-1","chunk":"export default () => process.exitCode = 0;\n"}}
+{"seq":4,"type":"command.commit","id":"commit-1","revision":"sha256:abc123","payload":{"commandId":"status","digest":"sha256:abc123"}}

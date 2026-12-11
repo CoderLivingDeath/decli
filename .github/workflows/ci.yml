@@ -33,6 +33,12 @@ jobs:
       - name: Validate examples
         run: bun run validate:examples
 
+      - name: Typecheck client web
+        run: bun run --cwd apps/client-web typecheck
+
+      - name: Build client web
+        run: bun run --cwd apps/client-web build
+
   registry-tests:
     runs-on: ubuntu-latest
     services:

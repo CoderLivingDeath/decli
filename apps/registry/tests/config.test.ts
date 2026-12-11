@@ -6,6 +6,24 @@ const baseEnv = {
   DECLI_ADMIN_TOKEN: "admin-token",
 };
 
+describe("OIDC configuration", () => {
+  test("treats blank settings as disabled", () => {
+    expect(
+      loadConfig({
+        ...baseEnv,
+        DECLI_OIDC_ISSUER: "",
+        DECLI_OIDC_CLIENT_ID: " ",
+      }).oidc,
+    ).toBeUndefined();
+  });
+
+  test("requires issuer and client id together", () => {
+    expect(() => loadConfig({ ...baseEnv, DECLI_OIDC_ISSUER: "https://idp.example.com" })).toThrow(
+      "DECLI_OIDC_ISSUER and DECLI_OIDC_CLIENT_ID must be set together",
+    );
+  });
+});
+
 describe("storage configuration", () => {
   test("uses local storage by default", () => {
     expect(loadConfig(baseEnv).storage).toEqual({ kind: "local" });

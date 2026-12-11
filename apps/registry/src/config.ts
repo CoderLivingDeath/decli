@@ -95,12 +95,14 @@ export function parseStorage(env: Record<string, string | undefined>): StorageCo
 }
 
 function parseOidc(env: Record<string, string | undefined>): OidcConfig | undefined {
-  const issuer = env.DECLI_OIDC_ISSUER?.trim();
-  const clientId = env.DECLI_OIDC_CLIENT_ID?.trim();
+  const rawIssuer = env.DECLI_OIDC_ISSUER?.trim();
+  const rawClientId = env.DECLI_OIDC_CLIENT_ID?.trim();
+  const issuer = rawIssuer === "" ? undefined : rawIssuer;
+  const clientId = rawClientId === "" ? undefined : rawClientId;
   if (issuer === undefined && clientId === undefined) {
     return undefined;
   }
-  if (issuer === undefined || issuer === "" || clientId === undefined || clientId === "") {
+  if (issuer === undefined || clientId === undefined) {
     throw new Error("DECLI_OIDC_ISSUER and DECLI_OIDC_CLIENT_ID must be set together");
   }
 

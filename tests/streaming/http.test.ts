@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { Readable, Writable } from "node:stream";
+import { fileURLToPath } from "node:url";
 import type { StreamEvent } from "../../packages/protocol/src";
 import { Assembler, type SummaryPayload } from "../../packages/streaming/src";
 import {
@@ -8,10 +10,8 @@ import {
   type HttpStreamSession,
 } from "../../packages/transports/src";
 
-const URL = "http://localhost/v1/streams";
+const STREAM_URL = "http://localhost/v1/streams";
 const NDJSON = "application/x-ndjson";
-
-const SCRIPT = "export function run(): number {\n  return 0;\n}\n";
 
 class MemoryWritable extends Writable {
   readonly chunks: string[] = [];
@@ -30,64 +30,18 @@ class MemoryWritable extends Writable {
   }
 }
 
+let fixtureEvents: StreamEvent[] | undefined;
+
 function fixture(): StreamEvent[] {
-  return [
-    {
-      seq: 1,
-      type: "stream.hello",
-      id: "hello-1",
-      payload: {
-        streamId: "stream-1",
-        protocolVersion: "1.0.0",
-        capabilities: [],
-      },
-    },
-    {
-      seq: 2,
-      type: "cli.create",
-      id: "cli-1",
-      payload: { name: "demo", description: "Demo CLI" },
-    },
-    {
-      seq: 3,
-      type: "command.create",
-      id: "command-1",
-      payload: { commandId: "status", spec: { description: "Show status" } },
-    },
-    {
-      seq: 4,
-      type: "script.create",
-      id: "script-1",
-      payload: { commandId: "status", scriptId: "main", language: "ts" },
-    },
-    {
-      seq: 5,
-      type: "script.append",
-      id: "append-1",
-      payload: { commandId: "status", scriptId: "main", chunk: SCRIPT },
-    },
-    {
-      seq: 6,
-      type: "script.seal",
-      id: "seal-1",
-      payload: { commandId: "status", scriptId: "main" },
-    },
-    {
-      seq: 7,
-      type: "command.bind",
-      id: "bind-1",
-      payload: {
-        commandId: "status",
-        handler: { scriptId: "main", export: "run" },
-      },
-    },
-    {
-      seq: 8,
-      type: "command.commit",
-      id: "commit-1",
-      payload: { commandId: "status" },
-    },
-  ];
+  fixtureEvents ??= readFileSync(
+    fileURLToPath(new URL("../fixtures/streaming/status-command.jsonl", import.meta.url)),
+    "utf8",
+  )
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => JSON.parse(line) as StreamEvent);
+
+  return fixtureEvents;
 }
 
 function encode(events: readonly StreamEvent[]): string {
@@ -102,7 +56,7 @@ function decode(text: string): StreamEvent[] {
 }
 
 function request(body?: string, headers: Record<string, string> = {}): Request {
-  return new Request(URL, {
+  return new Request(STREAM_URL, {
     method: "POST",
     headers: { "content-type": NDJSON, ...headers },
     ...(body === undefined ? {} : { body }),
@@ -171,7 +125,7 @@ describe("http transport request contract", () => {
   });
 
   test("rejects a non-POST method with 405 and Allow", async () => {
-    const response = handleStreamRequest(new Request(URL), { onEvent: () => undefined });
+    const response = handleStreamRequest(new Request(STREAM_URL), { onEvent: () => undefined });
 
     expect(response.status).toBe(405);
     expect(response.headers.get("allow")).toBe("POST");
@@ -197,7 +151,7 @@ describe("http transport request contract", () => {
       },
     });
     const response = handleStreamRequest(
-      new Request(URL, {
+      new Request(STREAM_URL, {
         method: "POST",
         headers: { "content-type": NDJSON, "x-decli-stream-mode": "duplex" },
         body,
@@ -256,7 +210,7 @@ describe("http transport streaming", () => {
       },
     });
     const response = handleStreamRequest(
-      new Request(URL, {
+      new Request(STREAM_URL, {
         method: "POST",
         headers: { "content-type": NDJSON },
         body,
@@ -358,7 +312,7 @@ describe("http transport streaming", () => {
     });
     const abort = new AbortController();
     const response = handleStreamRequest(
-      new Request(URL, {
+      new Request(STREAM_URL, {
         method: "POST",
         headers: { "content-type": NDJSON },
         body,
@@ -445,7 +399,7 @@ describe("transport parity", () => {
         seq: 2,
         type: "command.committed",
         id: "command.committed-2",
-        replyTo: "commit-1",
+        replyTo: "status-commit",
         payload: { commandId: "status", name: "status", revision: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) },
       },
     ]);

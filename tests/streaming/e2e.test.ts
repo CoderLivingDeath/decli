@@ -64,22 +64,6 @@ function decode(text: string): StreamEvent[] {
     .map((line) => JSON.parse(line) as StreamEvent);
 }
 
-function withHelloVersion(events: readonly StreamEvent[], version: string): StreamEvent[] {
-  return events.map((event) => {
-    if (event.type !== "stream.hello") {
-      return event;
-    }
-
-    const payload = event.payload as {
-      streamId: string;
-      protocolVersion: string;
-      capabilities: string[];
-    };
-
-    return { ...event, payload: { ...payload, protocolVersion: version } };
-  });
-}
-
 interface LiveStdio {
   readonly assembler: Assembler;
   readonly input: PassThrough;
@@ -220,7 +204,7 @@ function requireKey(publicKey: Uint8Array): AssemblerOptions {
 
 describe("stage 04 criteria", () => {
   test("criterion 1: the first command is available while the second is still streaming", async () => {
-    const events = fixture("valid.jsonl");
+    const events = fixture("two-commands.jsonl");
     const firstCommit = events.findIndex((event) => event.type === "command.commit");
     // Обрываем поток перед seal второй команды: её commit ещё не отправлен.
     const secondSeal = events.findIndex(
@@ -271,7 +255,7 @@ describe("stage 04 criteria", () => {
   });
 
   test("criterion 2: script.append without script.seal never executes", async () => {
-    const { assembler, events } = await runStdio(fixture("unsealed.jsonl"));
+    const { assembler, events } = await runStdio(fixture("unsealed-script.jsonl"));
 
     expect(errorCode(events)).toBe("script_unsealed");
     expect(committedIds(events)).toEqual([]);
@@ -293,7 +277,7 @@ describe("stage 04 criteria", () => {
   });
 
   test("criterion 4: stdio and HTTP yield the same commands and revisions", async () => {
-    const events = fixture("valid.jsonl");
+    const events = fixture("two-commands.jsonl");
     const stdio = await runStdio(events);
     const http = await runHttp(events);
 
@@ -321,42 +305,39 @@ describe("stage 04 criteria", () => {
   });
 
   test("criterion 5: an incompatible major is rejected before assembly, a compatible minor is accepted", async () => {
-    const valid = fixture("valid.jsonl");
+    for (const [name, version] of [
+      ["hello-1.0.jsonl", "1.0.0"],
+      ["hello-1.4.jsonl", "1.4.0"],
+    ] as const) {
+      const { assembler, events } = await runStdio(fixture(name));
 
-    const incompatible = await runStdio(withHelloVersion(valid, "2.0.0"));
-    expect(errorCode(incompatible.events)).toBe("protocol_version_mismatch");
-    expect(incompatible.assembler.cli).toBeUndefined();
-    expect(incompatible.assembler.registry.list()).toEqual([]);
-    expect(incompatible.events.some((event) => event.type === "stream.ready")).toBe(false);
-    expect(summary(incompatible.events).commands).toEqual([]);
+      expect(errorCode(events)).toBeUndefined();
+      expect(events.some((event) => event.type === "stream.ready")).toBe(true);
+      expect(assembler.session.hello?.payload.protocolVersion).toBe(version);
+      expect(assembler.cli?.name).toBe("demo");
+    }
 
-    const compatible = await runStdio(withHelloVersion(valid, "1.4.0"));
-    expect(errorCode(compatible.events)).toBeUndefined();
-    expect(compatible.assembler.session.hello?.payload.protocolVersion).toBe("1.4.0");
-    expect(committedIds(compatible.events)).toEqual(["first", "second"]);
-    expect(summary(compatible.events).commands.map((command) => command.commandId)).toEqual([
-      "first",
-      "second",
-    ]);
+    for (const [name, code] of [
+      ["hello-2.0.jsonl", "protocol_version_mismatch"],
+      ["hello-missing.jsonl", "handshake_missing"],
+    ] as const) {
+      const { assembler, events } = await runStdio(fixture(name));
+
+      expect(errorCode(events)).toBe(code);
+      expect(assembler.cli).toBeUndefined();
+      expect(assembler.registry.list()).toEqual([]);
+      expect(events.some((event) => event.type === "stream.ready")).toBe(false);
+      expect(summary(events).commands).toEqual([]);
+    }
   });
 
   test("criterion 6: an unknown event type without a capability is rejected", async () => {
-    const events: StreamEvent[] = [
-      ...fixture("valid.jsonl").slice(0, 2),
-      {
-        seq: 3,
-        type: "execution.progress",
-        id: "progress-1",
-        payload: { commandId: "first", percent: 50 },
-      },
-    ];
+    const { assembler, events } = await runStdio(fixture("unknown-type.jsonl"));
 
-    const { assembler, events: results } = await runStdio(events);
-
-    expect(errorCode(results)).toBe("unknown_event_type");
-    expect(committedIds(results)).toEqual([]);
+    expect(errorCode(events)).toBe("unknown_event_type");
+    expect(committedIds(events)).toEqual([]);
     expect(assembler.registry.list()).toEqual([]);
-    expect(summary(results).commands).toEqual([]);
+    expect(summary(events).commands).toEqual([]);
   });
 
   test("criterion 7: a running command stays pinned to one revision", async () => {
@@ -405,6 +386,102 @@ describe("stage 04 criteria", () => {
     expect(stdio.assembler.registry.revisions("status")).toHaveLength(2);
     expect(summary(results).revisions).toHaveLength(2);
     expect(summary(results).commands[0]?.revision).toBe(latest!.digest);
+  });
+});
+
+describe("dependency fixtures", () => {
+  test("a dependant stays pending until its dependency commits", async () => {
+    const events = fixture("dependency-pending.jsonl");
+    const deployCommit = events.findIndex(
+      (event) =>
+        event.type === "command.commit" &&
+        (event.payload as { commandId?: string }).commandId === "deploy",
+    );
+
+    expect(deployCommit).toBeGreaterThan(0);
+
+    let pendingSeen!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      pendingSeen = resolve;
+    });
+    const stdio = openStdio({}, (acceptance) => {
+      if (
+        acceptance.status === "applied" &&
+        acceptance.event.type === "command.commit" &&
+        (acceptance.event.payload as { commandId?: string }).commandId === "deploy"
+      ) {
+        pendingSeen();
+      }
+    });
+
+    stdio.write(events.slice(0, deployCommit + 1));
+    await pending;
+
+    expect(stdio.assembler.registry.has("deploy")).toBe(false);
+    expect(
+      stdio.assembler.commands.find((command) => command.id === "deploy")?.status,
+    ).toBe("pending");
+
+    stdio.write(events.slice(deployCommit + 1));
+    const results = await stdio.end();
+
+    expect(errorCode(results)).toBeUndefined();
+    expect(committedIds(results)).toEqual(["base", "deploy"]);
+    expect(stdio.assembler.registry.has("deploy")).toBe(true);
+    expect(summary(results).pending).toEqual([]);
+  });
+
+  test("a dependency cycle is rejected", async () => {
+    const { assembler, events } = await runStdio(fixture("dependency-cycle.jsonl"));
+
+    expect(errorCode(events)).toBe("dependency_cycle");
+    expect(committedIds(events)).toEqual([]);
+    expect(assembler.registry.list()).toEqual([]);
+    expect(assembler.commands.every((command) => command.status !== "committed")).toBe(
+      true,
+    );
+  });
+
+  test("an unresolved dependency fails at the end of the stream", async () => {
+    const { assembler, events } = await runStdio(fixture("dependency-unresolved.jsonl"));
+
+    expect(errorCode(events)).toBe("dependency_unresolved");
+    expect(committedIds(events)).toEqual([]);
+    expect(assembler.registry.list()).toEqual([]);
+    expect(summary(events).pending).toEqual([
+      { commandId: "deploy", dependencies: ["base"] },
+    ]);
+    expect(assembler.exitCode).toBe(2);
+  });
+
+  test("conflicting dependency declarations are rejected", async () => {
+    const { assembler, events } = await runStdio(fixture("dependency-conflict.jsonl"));
+
+    expect(errorCode(events)).toBe("dependency_conflict");
+    expect(committedIds(events)).toEqual([]);
+    expect(assembler.registry.list()).toEqual([]);
+    expect(
+      assembler.commands.find((command) => command.id === "deploy")?.status,
+    ).toBe("created");
+  });
+
+  test("a dependency with a bad digest leaves the dependant unregistered", async () => {
+    const { assembler, events } = await runStdio(
+      fixture("bad-dependency-digest.jsonl"),
+    );
+
+    expect(errorCode(events)).toBe("revision_digest_mismatch");
+    expect(committedIds(events)).toEqual([]);
+    expect(assembler.registry.has("base")).toBe(false);
+    expect(assembler.registry.has("deploy")).toBe(false);
+    expect(assembler.revisions.revisions("base")).toEqual([]);
+    expect(summary(events).pending).toEqual([
+      { commandId: "deploy", dependencies: ["base"] },
+    ]);
+
+    await expect(assembler.materializeRevision("deploy")).rejects.toMatchObject({
+      code: "revision_unknown",
+    });
   });
 });
 

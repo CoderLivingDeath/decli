@@ -424,6 +424,132 @@ describe("sequence and replay", () => {
   });
 });
 
+function loadFixture(name: string): StreamEvent[] {
+  return readFileSync(
+    fileURLToPath(new URL(`../fixtures/streaming/${name}`, import.meta.url)),
+    "utf8",
+  )
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => JSON.parse(line) as StreamEvent);
+}
+
+describe("fixture streams", () => {
+  test("accepts hello-1.0 and hello-1.4 end to end", () => {
+    for (const [name, version] of [
+      ["hello-1.0.jsonl", "1.0.0"],
+      ["hello-1.4.jsonl", "1.4.0"],
+    ] as const) {
+      const session = new StreamSession();
+      let status: StreamAcceptance["status"] | undefined;
+
+      for (const event of loadFixture(name)) {
+        status = session.accept(event).status;
+
+        if (status !== "hello" && status !== "applied") {
+          throw new Error(`${name}: unexpected ${status}`);
+        }
+      }
+
+      expect(status).toBe("applied");
+      expect(session.hello?.payload.protocolVersion).toBe(version);
+      expect(session.streamId).toBe(`stream-${version.replaceAll(".", "-")}`);
+    }
+  });
+
+  test("rejects hello-2.0 and hello-missing before assembly", () => {
+    const incompatible = rejection(new StreamSession().accept(loadFixture("hello-2.0.jsonl")[0]!));
+    expect(incompatible.code).toBe("protocol_version_mismatch");
+
+    const missing = rejection(new StreamSession().accept(loadFixture("hello-missing.jsonl")[0]!));
+    expect(missing.code).toBe("handshake_missing");
+  });
+
+  test("rejects the unannounced type but routes the announced one", () => {
+    const rejectedSession = new StreamSession();
+
+    for (const event of loadFixture("unknown-type.jsonl")) {
+      const result = rejectedSession.accept(event);
+
+      if (result.status === "rejected") {
+        expect(result.error.code).toBe("unknown_event_type");
+        expect(result.error.eventId).toBe("progress-1");
+        break;
+      }
+    }
+
+    const announcedSession = new StreamSession();
+    let routed = false;
+
+    for (const event of loadFixture("announced-type.jsonl")) {
+      const result = announcedSession.accept(event);
+
+      if (result.status === "rejected") {
+        throw new Error(`announced type was rejected: ${result.error.code}`);
+      }
+
+      routed = routed || (result.status === "applied" && result.event.type === "execution.progress");
+    }
+
+    expect(routed).toBe(true);
+  });
+
+  test("rejects sequence-gap at the gap", () => {
+    const session = new StreamSession();
+    let error: ProtocolError | undefined;
+
+    for (const event of loadFixture("sequence-gap.jsonl")) {
+      const result = session.accept(event);
+
+      if (result.status === "rejected") {
+        error = result.error;
+        break;
+      }
+    }
+
+    expect(error?.code).toBe("sequence_gap");
+    expect(error?.expectedSeq).toBe(3);
+    expect(session.lastSeq).toBe(2);
+  });
+
+  test("warns on replay and continues with the next event", () => {
+    const session = new StreamSession();
+    const events = loadFixture("replay.jsonl");
+    const statuses = events.map((event) => session.accept(event).status);
+
+    expect(statuses).toEqual([
+      "hello",
+      "applied",
+      "duplicate",
+      "applied",
+      "applied",
+      "applied",
+      "applied",
+      "applied",
+      "applied",
+    ]);
+    expect(session.lastSeq).toBe(8);
+  });
+
+  test("rejects a reused id with different content", () => {
+    const session = new StreamSession();
+    let error: ProtocolError | undefined;
+
+    for (const event of loadFixture("id-conflict.jsonl")) {
+      const result = session.accept(event);
+
+      if (result.status === "rejected") {
+        error = result.error;
+        break;
+      }
+    }
+
+    expect(error?.code).toBe("event_id_conflict");
+    expect(error?.eventId).toBe("cli-1");
+    expect(session.lastSeq).toBe(2);
+  });
+});
+
 describe("package boundaries", () => {
   test("imports no Bun API, codec or transport", () => {
     const sourceDir = fileURLToPath(

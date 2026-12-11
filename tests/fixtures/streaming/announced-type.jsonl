@@ -1,0 +1,3 @@
+{"seq":1,"type":"stream.hello","id":"hello-1","payload":{"streamId":"stream-announced-type","protocolVersion":"1.0.0","capabilities":["execution.*"]}}
+{"seq":2,"type":"cli.create","id":"cli-1","payload":{"name":"demo","description":"Demo CLI"}}
+{"seq":3,"type":"execution.progress","id":"progress-1","payload":{"commandId":"first","percent":50}}

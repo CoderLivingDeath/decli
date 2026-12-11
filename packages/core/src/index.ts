@@ -20,6 +20,11 @@ export {
   type RunnerOptions,
 } from "./runtime/run";
 export {
+  executeRevision,
+  type ExecuteRevisionOptions,
+  type ExecutionResult,
+} from "./streaming/execute";
+export {
   HandlerRegistry,
   StaticHandlerRegistry,
   splitHandlerRef,

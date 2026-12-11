@@ -38,6 +38,12 @@ export {
   type ScriptState,
 } from "./lifecycle";
 export {
+  defaultMaterializeDir,
+  materializeRevision,
+  type MaterializeOptions,
+  type MaterializedRevision,
+} from "./materialize";
+export {
   CommandRegistry,
   type CommandRevision,
   type SealedScript,

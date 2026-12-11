@@ -18,7 +18,10 @@
       "description": "Demo CLI",
       "meta": {
         "tags": ["one", "two"],
-        "flags": { "strict": true, "limit": 12.5, "none": null }
+        "flags": { "strict": true, "limit": 12.5, "none": null },
+        "owners": [
+          { "name": "Ada", "contacts": { "email": "ada@example.com" } }
+        ]
       }
     }
   },
@@ -28,7 +31,7 @@
     "id": "command-1",
     "payload": {
       "commandId": "status",
-      "spec": { "name": "status", "description": "Show status" }
+      "spec": { "description": "Show status" }
     }
   },
   {
@@ -66,6 +69,30 @@
     "seq": 8,
     "type": "command.commit",
     "id": "commit-1",
+    "revision": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "payload": { "commandId": "status" }
+  },
+  {
+    "seq": 9,
+    "type": "stream.summary",
+    "id": "summary-1",
+    "replyTo": "commit-1",
+    "payload": {
+      "streamId": "stream-1",
+      "commands": [
+        {
+          "commandId": "status",
+          "name": "status",
+          "revision": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "revisions": [
+        {
+          "commandId": "status",
+          "revision": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "pending": []
+    }
   }
 ]

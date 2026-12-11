@@ -151,6 +151,13 @@ describe("websocket session binding", () => {
 
       const summary = ws.events.at(-1);
       expect(summary?.type).toBe("stream.summary");
+      expect((summary?.payload as SummaryPayload).commands).toEqual([
+        {
+          commandId: "status",
+          name: "status",
+          revision: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+        },
+      ]);
       expect((summary?.payload as SummaryPayload).revisions).toEqual([
         { commandId: "status", revision: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) },
       ]);

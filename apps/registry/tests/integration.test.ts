@@ -5,7 +5,13 @@ import { tmpdir } from "node:os";
 import { createRegistryHandler } from "../src/app";
 import { createDb, migrationsCurrent, type Database } from "../src/db";
 import { runMigrations } from "../src/migrations";
-import { bootstrapAdminToken, authenticate, hashToken, hasPermission } from "../src/auth";
+import {
+  bootstrapAdminToken,
+  authenticate,
+  hashToken,
+  hasPermission,
+  listTokens,
+} from "../src/auth";
 import {
   getArchivePath,
   getPackage,
@@ -237,6 +243,153 @@ describeDb("registry with PostgreSQL", () => {
     ]);
 
     expect(await getPackage(sql, "infra")).not.toBeNull();
+  });
+
+  test("issues, lists and revokes API tokens", async () => {
+    const handler = createRegistryHandler({ sql, config });
+
+    const issued = await handler(
+      new Request("http://registry/v1/tokens", {
+        method: "POST",
+        headers: { authorization: "Bearer admin-token", "content-type": "application/json" },
+        body: JSON.stringify({ name: "ci", permissions: ["publish"] }),
+      }),
+    );
+    expect(issued.status).toBe(201);
+    const created = (await issued.json()) as {
+      id: string;
+      token: string;
+      permissions: string[];
+    };
+    expect(created.permissions).toEqual(["publish"]);
+    expect(created.token.length).toBeGreaterThan(20);
+
+    const stored = (await sql`
+      SELECT token_hash FROM tokens WHERE id = ${created.id}::bigint
+    `) as { token_hash: string }[];
+    expect(stored).toHaveLength(1);
+    expect(stored[0]!.token_hash).toBe(hashToken(created.token));
+    expect(stored[0]!.token_hash).not.toBe(created.token);
+
+    const list = await handler(
+      new Request("http://registry/v1/tokens", {
+        headers: { authorization: "Bearer admin-token" },
+      }),
+    );
+    expect(list.status).toBe(200);
+    const listed = (await list.json()) as { tokens: unknown[] };
+    expect(listed.tokens).toHaveLength(2);
+    const serialized = JSON.stringify(listed);
+    expect(serialized).not.toContain(created.token);
+    expect(serialized).not.toContain(hashToken(created.token));
+
+    const revoked = await handler(
+      new Request(`http://registry/v1/tokens/${created.id}/revoke`, {
+        method: "POST",
+        headers: { authorization: "Bearer admin-token" },
+      }),
+    );
+    expect(revoked.status).toBe(200);
+
+    expect(await authenticate(sql, `Bearer ${created.token}`)).toBeNull();
+    const afterRevoke = await handler(
+      new Request("http://registry/v1/tokens", {
+        headers: { authorization: `Bearer ${created.token}` },
+      }),
+    );
+    expect(afterRevoke.status).toBe(401);
+  });
+
+  test("rejects token administration without admin permission", async () => {
+    await sql`
+      INSERT INTO tokens (name, token_hash, permissions)
+      VALUES ('reader', ${hashToken("reader-token")}, CAST('[]' AS jsonb))
+    `;
+    const handler = createRegistryHandler({ sql, config });
+
+    const asReader = [
+      new Request("http://registry/v1/tokens", {
+        headers: { authorization: "Bearer reader-token" },
+      }),
+      new Request("http://registry/v1/tokens", {
+        method: "POST",
+        headers: { authorization: "Bearer reader-token", "content-type": "application/json" },
+        body: JSON.stringify({ name: "x", permissions: ["publish"] }),
+      }),
+      new Request("http://registry/v1/tokens/1/revoke", {
+        method: "POST",
+        headers: { authorization: "Bearer reader-token" },
+      }),
+    ];
+    for (const request of asReader) {
+      expect((await handler(request)).status).toBe(403);
+    }
+
+    expect((await handler(new Request("http://registry/v1/tokens"))).status).toBe(401);
+    expect(await listTokens(sql)).toHaveLength(1);
+  });
+
+  test("issues and revokes tokens in the web UI", async () => {
+    const handler = createRegistryHandler({ sql, config });
+    const login = await handler(
+      new Request("http://registry/ui/login", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ token: "admin-token", next: "/ui/tokens" }),
+      }),
+    );
+    const cookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
+
+    const page = await handler(new Request("http://registry/ui/tokens", { headers: { cookie } }));
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain("Issue token");
+
+    const form = new URLSearchParams({ name: "ops" });
+    form.append("permissions", "publish");
+    form.append("permissions", "admin");
+    const issued = await handler(
+      new Request("http://registry/ui/tokens", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/x-www-form-urlencoded" },
+        body: form,
+      }),
+    );
+    expect(issued.status).toBe(200);
+    const raw = /decli_[A-Za-z0-9_-]+/.exec(await issued.text())?.[0];
+    expect(raw).toBeDefined();
+    expect(await authenticate(sql, `Bearer ${raw}`)).not.toBeNull();
+
+    const rows = (await sql`
+      SELECT id::text AS id FROM tokens WHERE token_hash = ${hashToken(raw!)}
+    `) as { id: string }[];
+    const revoke = await handler(
+      new Request(`http://registry/ui/tokens/${rows[0]!.id}/revoke`, {
+        method: "POST",
+        headers: { cookie },
+      }),
+    );
+    expect(revoke.status).toBe(303);
+    expect(await authenticate(sql, `Bearer ${raw}`)).toBeNull();
+
+    await sql`
+      INSERT INTO tokens (name, token_hash, permissions)
+      VALUES ('reader', ${hashToken("reader-token")}, CAST('[]' AS jsonb))
+    `;
+    const readerLogin = await handler(
+      new Request("http://registry/ui/login", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ token: "reader-token" }),
+      }),
+    );
+    const readerCookie = readerLogin.headers.get("set-cookie")?.split(";")[0] ?? "";
+    expect(
+      (
+        await handler(
+          new Request("http://registry/ui/tokens", { headers: { cookie: readerCookie } }),
+        )
+      ).status,
+    ).toBe(403);
   });
 
   test("serves catalogue, login, publish and admin routes", async () => {

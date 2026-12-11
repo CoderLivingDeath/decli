@@ -1,4 +1,12 @@
-import { authenticate, hasPermission } from "./auth";
+import {
+  authenticate,
+  hasPermission,
+  issueToken,
+  listTokens,
+  normalizePermissions,
+  revokeToken,
+  type AuthToken,
+} from "./auth";
 import {
   getArchivePath,
   getPackage,
@@ -47,6 +55,17 @@ export function createRegistryHandler(
 ): (request: Request) => Promise<Response> {
   const { sql, config } = context;
 
+  async function requireAdmin(request: Request): Promise<AuthToken | Response> {
+    const token = await authenticate(sql, request.headers.get("authorization"));
+    if (token === null) {
+      return json({ error: { code: "unauthorized", message: "missing or invalid token" } }, 401);
+    }
+    if (!hasPermission(token, "admin")) {
+      return json({ error: { code: "forbidden", message: "admin permission required" } }, 403);
+    }
+    return token;
+  }
+
   async function route(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const segments = url.pathname
@@ -65,6 +84,61 @@ export function createRegistryHandler(
     const web = await handleWeb(request, { sql, config });
     if (web !== null) {
       return web;
+    }
+
+    if (segments[0] === "v1" && segments[1] === "tokens") {
+      const admin = await requireAdmin(request);
+      if (admin instanceof Response) {
+        return admin;
+      }
+
+      if (request.method === "GET" && segments.length === 2) {
+        return json({ tokens: await listTokens(sql) });
+      }
+
+      if (request.method === "POST" && segments.length === 2) {
+        let body: unknown;
+        try {
+          body = await request.json();
+        } catch {
+          return json(
+            { error: { code: "invalid_request", message: "request body must be JSON" } },
+            400,
+          );
+        }
+        const payload =
+          body !== null && typeof body === "object" && !Array.isArray(body)
+            ? (body as Record<string, unknown>)
+            : {};
+        const name = typeof payload.name === "string" ? payload.name.trim() : "";
+        if (name.length === 0) {
+          return json({ error: { code: "invalid_request", message: "name is required" } }, 400);
+        }
+        const permissions = normalizePermissions(payload.permissions);
+        if (permissions === null) {
+          return json(
+            {
+              error: {
+                code: "invalid_request",
+                message: "permissions must be a non-empty array of publish or admin",
+              },
+            },
+            400,
+          );
+        }
+        return json(await issueToken(sql, { name, permissions }), 201);
+      }
+
+      if (request.method === "POST" && segments.length === 4 && segments[3] === "revoke") {
+        const id = segments[2]!;
+        const revoked = /^\d+$/.test(id) ? await revokeToken(sql, id) : null;
+        if (revoked === null) {
+          return json({ error: { code: "not_found", message: `token ${id} not found` } }, 404);
+        }
+        return json(revoked);
+      }
+
+      return json({ error: { code: "not_found", message: "route not found" } }, 404);
     }
 
     if (segments[0] !== "v1" || segments[1] !== "packages") {

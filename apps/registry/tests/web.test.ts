@@ -6,6 +6,7 @@ import {
   renderLoginPage,
   renderPackagePage,
   renderPublishPage,
+  renderTokensPage,
 } from "../src/web";
 
 const signedVersion = {
@@ -84,6 +85,33 @@ describe("web rendering", () => {
     expect(page).toContain("/ui/packages/infra/1.1.0/hide");
     expect(page).toContain("/ui/packages/infra/1.1.0/delete");
     expect(page).toContain("Published infra@1.2.0.");
+  });
+
+  test("renders token administration with a one-time value", () => {
+    const page = renderTokensPage({
+      session: { tokenId: "1", canPublish: true, canAdmin: true },
+      tokens: [
+        {
+          id: "7",
+          name: "ci",
+          permissions: ["publish"],
+          createdAt: "2026-12-05T10:00:00.000Z",
+          revokedAt: null,
+        },
+      ],
+      issued: {
+        id: "8",
+        name: "deploy",
+        permissions: ["publish", "admin"],
+        token: "decli_secret",
+        createdAt: "2026-12-05T10:00:00.000Z",
+      },
+    });
+
+    expect(page).toContain("ci");
+    expect(page).toContain("/ui/tokens/7/revoke");
+    expect(page).toContain("decli_secret");
+    expect(page).toContain("shown only once");
   });
 
   test("renders login and publish forms", () => {

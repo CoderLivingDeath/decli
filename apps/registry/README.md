@@ -16,11 +16,14 @@ The server exposes a server-rendered interface at `/ui`:
 - search by package name;
 - token login and logout;
 - archive upload for publishers with the `publish` permission;
-- package visibility and version hiding for tokens with the `admin` permission.
+- package visibility and version hiding for tokens with the `admin` permission;
+- issuing API tokens and revoking them for administrators with the `admin` permission.
 
 The bootstrap `DECLI_ADMIN_TOKEN` receives both `publish` and `admin`. Anonymous users can inspect public packages. Internal packages require any valid token for metadata and downloads. Hiding a version removes it from `latest` resolution but keeps exact `name@version` installs working.
 
 Administrative actions write to `audit_log`; released versions cannot be deleted.
+
+Tokens are issued for a name and a non-empty set of permissions (`publish`, `admin`). The server stores only the SHA-256 hash of a token and returns the raw value exactly once, at issuance. Revoked tokens stop authenticating with `401`; the bootstrap token stays idempotent, so a restart re-enables it if it was revoked.
 
 ## Environment
 
@@ -52,6 +55,21 @@ curl -X POST http://127.0.0.1:8080/v1/packages \
 ```
 
 `GET /v1/packages/{name}` returns visible versions; `GET /v1/packages/{name}/{version}` returns one version, including a hidden one. Internal packages and their archives require a valid bearer token. `GET /ui` serves the web interface.
+
+Tokens are managed by an administrator token (the `admin` permission):
+
+```bash
+curl -X POST http://127.0.0.1:8080/v1/tokens \
+  -H "Authorization: Bearer $DECLI_ADMIN_TOKEN" \
+  -H "content-type: application/json" \
+  -d '{"name":"ci","permissions":["publish"]}'
+curl http://127.0.0.1:8080/v1/tokens \
+  -H "Authorization: Bearer $DECLI_ADMIN_TOKEN"
+curl -X POST http://127.0.0.1:8080/v1/tokens/2/revoke \
+  -H "Authorization: Bearer $DECLI_ADMIN_TOKEN"
+```
+
+`POST /v1/tokens` returns the raw token once; `GET /v1/tokens` lists names, permissions and revocation state without raw values or hashes. `POST /v1/tokens/{id}/revoke` accepts a repeated call and marks the token revoked. The same operations are available at `/ui/tokens` for signed-in administrators.
 
 ## Package verification
 

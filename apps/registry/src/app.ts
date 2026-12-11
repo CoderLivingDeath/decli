@@ -1,9 +1,14 @@
 import {
+  assignTokenGroup,
   authenticate,
+  createGroup,
   hasPermission,
   issueToken,
+  listGroups,
   listTokens,
+  normalizeGroupName,
   normalizePermissions,
+  removeTokenGroup,
   revokeToken,
   type AuthToken,
 } from "./auth";
@@ -55,6 +60,17 @@ export function createRegistryHandler(
 ): (request: Request) => Promise<Response> {
   const { sql, config } = context;
 
+  async function jsonBody(request: Request): Promise<Record<string, unknown> | null> {
+    try {
+      const body = await request.json();
+      return body !== null && typeof body === "object" && !Array.isArray(body)
+        ? (body as Record<string, unknown>)
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
   async function requireAdmin(request: Request): Promise<AuthToken | Response> {
     const token = await authenticate(sql, request.headers.get("authorization"));
     if (token === null) {
@@ -97,19 +113,13 @@ export function createRegistryHandler(
       }
 
       if (request.method === "POST" && segments.length === 2) {
-        let body: unknown;
-        try {
-          body = await request.json();
-        } catch {
+        const payload = await jsonBody(request);
+        if (payload === null) {
           return json(
             { error: { code: "invalid_request", message: "request body must be JSON" } },
             400,
           );
         }
-        const payload =
-          body !== null && typeof body === "object" && !Array.isArray(body)
-            ? (body as Record<string, unknown>)
-            : {};
         const name = typeof payload.name === "string" ? payload.name.trim() : "";
         if (name.length === 0) {
           return json({ error: { code: "invalid_request", message: "name is required" } }, 400);
@@ -136,6 +146,97 @@ export function createRegistryHandler(
           return json({ error: { code: "not_found", message: `token ${id} not found` } }, 404);
         }
         return json(revoked);
+      }
+
+      if (request.method === "POST" && segments.length === 4 && segments[3] === "groups") {
+        const id = segments[2]!;
+        const payload = await jsonBody(request);
+        const group = normalizeGroupName(payload?.group);
+        if (group === null) {
+          return json(
+            { error: { code: "invalid_request", message: "group name is required" } },
+            400,
+          );
+        }
+        const assigned = /^\d+$/.test(id) ? await assignTokenGroup(sql, id, group) : false;
+        if (!assigned) {
+          return json(
+            { error: { code: "not_found", message: `token ${id} or group ${group} not found` } },
+            404,
+          );
+        }
+        return json({ tokenId: id, group });
+      }
+
+      if (
+        request.method === "POST" &&
+        segments.length === 6 &&
+        segments[3] === "groups" &&
+        segments[5] === "remove"
+      ) {
+        const id = segments[2]!;
+        const group = normalizeGroupName(segments[4]);
+        const removed =
+          group !== null && /^\d+$/.test(id) ? await removeTokenGroup(sql, id, group) : false;
+        if (!removed) {
+          return json(
+            { error: { code: "not_found", message: `token ${id} group ${segments[4]} not found` } },
+            404,
+          );
+        }
+        return json({ tokenId: id, group, removed: true });
+      }
+
+      return json({ error: { code: "not_found", message: "route not found" } }, 404);
+    }
+
+    if (segments[0] === "v1" && segments[1] === "groups") {
+      const admin = await requireAdmin(request);
+      if (admin instanceof Response) {
+        return admin;
+      }
+
+      if (request.method === "GET" && segments.length === 2) {
+        return json({ groups: await listGroups(sql) });
+      }
+
+      if (request.method === "POST" && segments.length === 2) {
+        const payload = await jsonBody(request);
+        if (payload === null) {
+          return json(
+            { error: { code: "invalid_request", message: "request body must be JSON" } },
+            400,
+          );
+        }
+        const name = normalizeGroupName(payload.name);
+        if (name === null) {
+          return json(
+            {
+              error: {
+                code: "invalid_request",
+                message: "name must be 1-64 characters of letters, digits, dot, dash or underscore",
+              },
+            },
+            400,
+          );
+        }
+        const permissions = normalizePermissions(payload.permissions);
+        if (permissions === null) {
+          return json(
+            {
+              error: {
+                code: "invalid_request",
+                message: "permissions must be a non-empty array of publish or admin",
+              },
+            },
+            400,
+          );
+        }
+        const group = await createGroup(sql, { name, permissions });
+        if (group === null) {
+          return json({ error: { code: "conflict", message: `group ${name} already exists` } }, 409);
+        }
+        return json(group, 201);
       }
 
       return json({ error: { code: "not_found", message: "route not found" } }, 404);

@@ -80,6 +80,25 @@ The registry SHALL let an administrator issue a named token with explicit permis
 - **WHEN** the registry persists a token
 - **THEN** the stored value is a hash, not the original token
 
+### Requirement: Permission groups
+The registry SHALL support named permission groups with `publish` and/or `admin` permissions and SHALL allow an administrator to create groups and assign or remove them from tokens. A token's effective permissions SHALL be the union of its legacy permissions and the permissions of every assigned group, and publish, admin and visibility checks SHALL use that union. Group management SHALL require the `admin` permission.
+
+#### Scenario: Effective permissions from a group
+- **WHEN** a token without legacy permissions is assigned to a group with the publish permission
+- **THEN** publish requests using that token are authorized
+
+#### Scenario: Group management requires admin
+- **WHEN** a token without the admin permission calls a group management endpoint
+- **THEN** the registry returns `403` and no group changes
+
+#### Scenario: Revoked token with groups
+- **WHEN** a token that has groups is revoked
+- **THEN** later requests using it are unauthorized
+
+#### Scenario: Bootstrap group is idempotent
+- **WHEN** the registry starts with `DECLI_ADMIN_TOKEN`
+- **THEN** the bootstrap token belongs to a group with publish and admin permissions, and a repeated startup does not duplicate the assignment
+
 ### Requirement: Bearer token authentication
 Publishing requests SHALL authenticate with `Authorization: Bearer <token>`. The registry SHALL compare a hash of the presented token with stored hashes. Missing or unknown tokens SHALL return `401`; a valid token without publish permission SHALL return `403`. Catalogue reads SHALL remain public.
 

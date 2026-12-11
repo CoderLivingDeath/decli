@@ -1,10 +1,16 @@
 import {
+  assignTokenGroup,
   authenticate,
+  createGroup,
   hasPermission,
   issueToken,
+  listGroups,
   listTokens,
+  normalizeGroupName,
   normalizePermissions,
+  removeTokenGroup,
   revokeToken,
+  type GroupSummary,
   type IssuedToken,
   type TokenSummary,
 } from "./auth";
@@ -69,6 +75,14 @@ export interface TokensPageData {
   error?: string;
 }
 
+export interface GroupsPageData {
+  session: WebSession | null;
+  groups: GroupSummary[];
+  tokens: TokenSummary[];
+  message?: string;
+  error?: string;
+}
+
 export function escapeHtml(value: unknown): string {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -122,6 +136,7 @@ function layout(title: string, session: WebSession | null, body: string): string
     <a href="/ui">Catalogue</a>
     ${session?.canPublish ? `<a href="/ui/publish">Publish</a>` : ""}
     ${session?.canAdmin ? `<a href="/ui/tokens">Tokens</a>` : ""}
+    ${session?.canAdmin ? `<a href="/ui/groups">Groups</a>` : ""}
     ${account}
   </nav>
 </header>
@@ -278,15 +293,100 @@ ${messageBlock(undefined, data.error)}
   );
 }
 
+export function renderGroupsPage(data: GroupsPageData): string {
+  const groupRows =
+    data.groups.length === 0
+      ? `<tr><td colspan="3" class="muted">No groups.</td></tr>`
+      : data.groups
+          .map(
+            (entry) => `<tr>
+  <td>${escapeHtml(entry.name)}</td>
+  <td>${escapeHtml(entry.permissions.join(", "))}</td>
+  <td>${escapeHtml(entry.createdAt)}</td>
+</tr>`,
+          )
+          .join("\n");
+
+  const tokenRows =
+    data.tokens.length === 0
+      ? `<tr><td colspan="2" class="muted">No tokens.</td></tr>`
+      : data.tokens
+          .map((entry) => {
+            const assigned =
+              entry.groups.length === 0
+                ? '<span class="muted">—</span>'
+                : entry.groups
+                    .map(
+                      (group) => `<form class="inline" method="post" action="/ui/groups/tokens/${encodeURIComponent(entry.id)}/${encodeURIComponent(group)}/remove"><span class="badge">${escapeHtml(group)}</span> <button type="submit" class="link">remove</button></form>`,
+                    )
+                    .join(" ");
+            return `<tr>
+  <td>${escapeHtml(entry.name)}</td>
+  <td>${assigned}</td>
+</tr>`;
+          })
+          .join("\n");
+
+  const tokenOptions = data.tokens
+    .map((entry) => `<option value="${escapeHtml(entry.id)}">${escapeHtml(entry.name)}</option>`)
+    .join("\n");
+  const groupOptions = data.groups
+    .map((entry) => `<option value="${escapeHtml(entry.name)}">${escapeHtml(entry.name)}</option>`)
+    .join("\n");
+
+  return layout(
+    "Groups",
+    data.session,
+    `<h1>Permission groups</h1>
+${messageBlock(data.message, data.error)}
+<table>
+  <thead><tr><th>Group</th><th>Permissions</th><th>Created</th></tr></thead>
+  <tbody>
+${groupRows}
+  </tbody>
+</table>
+<form class="panel" method="post" action="/ui/groups">
+  <h2>Create group</h2>
+  <div class="row">
+    <label for="group-name">Name</label>
+    <input id="group-name" type="text" name="name" required>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" name="permissions" value="publish"> publish</label>
+    <label><input type="checkbox" name="permissions" value="admin"> admin</label>
+    <button type="submit">Create</button>
+  </div>
+</form>
+<h2>Assignments</h2>
+<table>
+  <thead><tr><th>Token</th><th>Groups</th></tr></thead>
+  <tbody>
+${tokenRows}
+  </tbody>
+</table>
+<form class="panel" method="post" action="/ui/groups/assign">
+  <h2>Assign group</h2>
+  <div class="row">
+    <label for="assign-token">Token</label>
+    <select id="assign-token" name="token">${tokenOptions}</select>
+    <label for="assign-group">Group</label>
+    <select id="assign-group" name="group">${groupOptions}</select>
+    <button type="submit">Assign</button>
+  </div>
+</form>`,
+  );
+}
+
 export function renderTokensPage(data: TokensPageData): string {
   const rows =
     data.tokens.length === 0
-      ? `<tr><td colspan="5" class="muted">No tokens.</td></tr>`
+      ? `<tr><td colspan="6" class="muted">No tokens.</td></tr>`
       : data.tokens
           .map(
             (entry) => `<tr>
   <td>${escapeHtml(entry.name)}</td>
   <td>${escapeHtml(entry.permissions.join(", "))}</td>
+  <td>${escapeHtml(entry.groups.join(", "))}</td>
   <td>${escapeHtml(entry.createdAt)}</td>
   <td>${entry.revokedAt === null ? '<span class="badge">active</span>' : `<span class="badge">revoked ${escapeHtml(entry.revokedAt)}</span>`}</td>
   <td>${
@@ -523,6 +623,99 @@ export async function handleWeb(request: Request, context: WebContext): Promise<
         return html(renderErrorPage(404, `token ${id} not found`, session), 404);
       }
       return redirect(`/ui/tokens?message=${encodeURIComponent(`Token ${revoked.name} revoked.`)}`);
+    }
+
+    return html(renderErrorPage(404, "route not found", session), 404);
+  }
+
+  if (segments[1] === "groups") {
+    if (session === null) {
+      return redirect("/ui/login?next=%2Fui%2Fgroups");
+    }
+    if (!session.canAdmin) {
+      return html(renderErrorPage(403, "admin permission required", session), 403);
+    }
+
+    if (segments.length === 2 && request.method === "GET") {
+      return html(
+        renderGroupsPage({
+          session,
+          groups: await listGroups(context.sql),
+          tokens: await listTokens(context.sql),
+          message: url.searchParams.get("message") ?? undefined,
+        }),
+      );
+    }
+
+    if (segments.length === 2 && request.method === "POST") {
+      const form = await request.formData();
+      const name = normalizeGroupName(form.get("name"));
+      const permissions = normalizePermissions(form.getAll("permissions"));
+      if (name === null || permissions === null) {
+        return html(
+          renderGroupsPage({
+            session,
+            groups: await listGroups(context.sql),
+            tokens: await listTokens(context.sql),
+            error:
+              name === null
+                ? "name must be 1-64 characters of letters, digits, dot, dash or underscore"
+                : "choose at least one of publish or admin",
+          }),
+          400,
+        );
+      }
+      const created = await createGroup(context.sql, { name, permissions });
+      if (created === null) {
+        return html(
+          renderGroupsPage({
+            session,
+            groups: await listGroups(context.sql),
+            tokens: await listTokens(context.sql),
+            error: `group ${name} already exists`,
+          }),
+          409,
+        );
+      }
+      return redirect(`/ui/groups?message=${encodeURIComponent(`Group ${name} created.`)}`);
+    }
+
+    if (segments.length === 3 && segments[2] === "assign" && request.method === "POST") {
+      const form = await request.formData();
+      const id = typeof form.get("token") === "string" ? String(form.get("token")) : "";
+      const group = normalizeGroupName(form.get("group"));
+      const assigned =
+        group !== null && /^\d+$/.test(id)
+          ? await assignTokenGroup(context.sql, id, group)
+          : false;
+      if (!assigned) {
+        return html(
+          renderErrorPage(404, `token ${id} or group ${group ?? ""} not found`, session),
+          404,
+        );
+      }
+      return redirect(`/ui/groups?message=${encodeURIComponent(`Group ${group} assigned.`)}`);
+    }
+
+    if (
+      segments.length === 6 &&
+      segments[2] === "tokens" &&
+      segments[5] === "remove" &&
+      request.method === "POST"
+    ) {
+      const id = segments[3]!;
+      const group = normalizeGroupName(segments[4]);
+      const removed =
+        group !== null && /^\d+$/.test(id)
+          ? await removeTokenGroup(context.sql, id, group)
+          : false;
+      if (!removed) {
+        return html(
+          renderErrorPage(404, `token ${id} group ${segments[4]} not found`, session),
+          404,
+        );
+      }
+      return redirect(`/ui/groups?message=${encodeURIComponent(`Group ${group} removed.`)}`);
     }
 
     return html(renderErrorPage(404, "route not found", session), 404);

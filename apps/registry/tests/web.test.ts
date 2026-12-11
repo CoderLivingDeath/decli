@@ -3,6 +3,7 @@ import type { PackageDetails } from "../src/catalog";
 import {
   escapeHtml,
   renderCataloguePage,
+  renderGroupsPage,
   renderLoginPage,
   renderPackagePage,
   renderPublishPage,
@@ -95,6 +96,7 @@ describe("web rendering", () => {
           id: "7",
           name: "ci",
           permissions: ["publish"],
+          groups: ["publishers"],
           createdAt: "2026-12-05T10:00:00.000Z",
           revokedAt: null,
         },
@@ -111,7 +113,36 @@ describe("web rendering", () => {
     expect(page).toContain("ci");
     expect(page).toContain("/ui/tokens/7/revoke");
     expect(page).toContain("decli_secret");
+    expect(page).toContain("publishers");
     expect(page).toContain("shown only once");
+  });
+
+  test("renders group administration with assignments", () => {
+    const page = renderGroupsPage({
+      session: { tokenId: "1", canPublish: true, canAdmin: true },
+      groups: [
+        {
+          name: "publishers",
+          permissions: ["publish"],
+          createdAt: "2026-12-05T10:00:00.000Z",
+        },
+      ],
+      tokens: [
+        {
+          id: "7",
+          name: "ci",
+          permissions: [],
+          groups: ["publishers"],
+          createdAt: "2026-12-05T10:00:00.000Z",
+          revokedAt: null,
+        },
+      ],
+    });
+
+    expect(page).toContain("Permission groups");
+    expect(page).toContain('action="/ui/groups"');
+    expect(page).toContain('action="/ui/groups/assign"');
+    expect(page).toContain("/ui/groups/tokens/7/publishers/remove");
   });
 
   test("renders login and publish forms", () => {

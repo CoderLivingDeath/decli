@@ -10,6 +10,7 @@ import {
   authenticate,
   hashToken,
   hasPermission,
+  listGroups,
   listTokens,
 } from "../src/auth";
 import {
@@ -62,7 +63,7 @@ describeDb("registry with PostgreSQL", () => {
   }
 
   beforeEach(async () => {
-    await sql`TRUNCATE audit_log, versions, packages, tokens RESTART IDENTITY CASCADE`;
+    await sql`TRUNCATE audit_log, versions, packages, tokens, groups RESTART IDENTITY CASCADE`;
     await bootstrapAdminToken(sql, "admin-token");
   });
 
@@ -330,6 +331,157 @@ describeDb("registry with PostgreSQL", () => {
       "bootstrap-admin",
       "reader",
     ]);
+  });
+
+  test("bootstrap assigns the admins group idempotently", async () => {
+    await bootstrapAdminToken(sql, "admin-token");
+    const admins = (await listGroups(sql)).find((group) => group.name === "admins");
+    expect(admins?.permissions).toEqual(["admin", "publish"]);
+
+    const assignments = await sql`
+      SELECT COUNT(*)::int AS count
+      FROM token_groups tg
+      JOIN tokens t ON t.id = tg.token_id
+      WHERE t.token_hash = ${hashToken("admin-token")} AND tg.group_name = 'admins'
+    `;
+    expect((assignments[0] as { count: number }).count).toBe(1);
+  });
+
+  test("creates groups and resolves effective permissions from groups", async () => {
+    const handler = createRegistryHandler({ sql, config });
+    const create = () =>
+      handler(
+        new Request("http://registry/v1/groups", {
+          method: "POST",
+          headers: {
+            authorization: "Bearer admin-token",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ name: "publishers", permissions: ["publish"] }),
+        }),
+      );
+
+    const created = await create();
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({
+      name: "publishers",
+      permissions: ["publish"],
+    });
+    expect((await create()).status).toBe(409);
+
+    const listed = await handler(
+      new Request("http://registry/v1/groups", {
+        headers: { authorization: "Bearer admin-token" },
+      }),
+    );
+    expect(listed.status).toBe(200);
+    expect(((await listed.json()) as { groups: unknown[] }).groups).toHaveLength(2);
+
+    const tokenRows = (await sql`
+      INSERT INTO tokens (name, token_hash, permissions)
+      VALUES ('group-only', ${hashToken("group-token")}, CAST('[]' AS jsonb))
+      RETURNING id::text AS id
+    `) as { id: string }[];
+    const tokenId = tokenRows[0]!.id;
+
+    const assigned = await handler(
+      new Request(`http://registry/v1/tokens/${tokenId}/groups`, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer admin-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ group: "publishers" }),
+      }),
+    );
+    expect(assigned.status).toBe(200);
+
+    const effective = await authenticate(sql, "Bearer group-token");
+    expect(hasPermission(effective!, "publish")).toBe(true);
+    expect(hasPermission(effective!, "admin")).toBe(false);
+    expect((await listTokens(sql)).find((entry) => entry.name === "group-only")?.groups).toEqual([
+      "publishers",
+    ]);
+
+    const removed = await handler(
+      new Request(`http://registry/v1/tokens/${tokenId}/groups/publishers/remove`, {
+        method: "POST",
+        headers: { authorization: "Bearer admin-token" },
+      }),
+    );
+    expect(removed.status).toBe(200);
+    expect(hasPermission((await authenticate(sql, "Bearer group-token"))!, "publish")).toBe(
+      false,
+    );
+
+    await handler(
+      new Request(`http://registry/v1/tokens/${tokenId}/revoke`, {
+        method: "POST",
+        headers: { authorization: "Bearer admin-token" },
+      }),
+    );
+    expect(await authenticate(sql, "Bearer group-token")).toBeNull();
+  });
+
+  test("rejects group management without admin permission", async () => {
+    await sql`
+      INSERT INTO tokens (name, token_hash, permissions)
+      VALUES ('reader', ${hashToken("reader-token")}, CAST('[]' AS jsonb))
+    `;
+    const handler = createRegistryHandler({ sql, config });
+    const requests = [
+      new Request("http://registry/v1/groups", {
+        headers: { authorization: "Bearer reader-token" },
+      }),
+      new Request("http://registry/v1/groups", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer reader-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ name: "x", permissions: ["publish"] }),
+      }),
+      new Request("http://registry/v1/tokens/1/groups", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer reader-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ group: "admins" }),
+      }),
+      new Request("http://registry/v1/tokens/1/groups/admins/remove", {
+        method: "POST",
+        headers: { authorization: "Bearer reader-token" },
+      }),
+    ];
+    for (const request of requests) {
+      expect((await handler(request)).status).toBe(403);
+    }
+    expect((await handler(new Request("http://registry/v1/groups"))).status).toBe(401);
+
+    const login = await handler(
+      new Request("http://registry/ui/login", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ token: "reader-token" }),
+      }),
+    );
+    const cookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
+    expect(
+      (await handler(new Request("http://registry/ui/groups", { headers: { cookie } }))).status,
+    ).toBe(403);
+    expect(
+      (
+        await handler(
+          new Request("http://registry/ui/groups/assign", {
+            method: "POST",
+            headers: { cookie, "content-type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({ token: "1", group: "admins" }),
+          }),
+        )
+      ).status,
+    ).toBe(403);
+    expect((await listGroups(sql)).map((group) => group.name)).toEqual(["admins"]);
   });
 
   test("issues and revokes tokens in the web UI", async () => {

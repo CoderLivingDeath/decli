@@ -120,7 +120,7 @@ bun apps/client/src/bin/decli.ts pack --config ./cli.json --key ./signing-key.js
 
 Server Web UI registry доступен на `http://127.0.0.1:8080/ui`: каталог, вход по токену, публикация архивов, смена `public`/`internal`, скрытие версий и audit log. Подробности — в [README registry](./apps/registry/README.md) и [инструкции по развёртыванию](./deploy/README.md).
 
-Локальный клиентский интерфейс запускается командой `decli ui` на `http://127.0.0.1:7373`. Сервер слушает только loopback, раздаёт проверенную UI-сборку из `DECLI_HOME/ui` (или `--ui-source`) и защищает `/api/v1` сессионным токеном; сейчас доступны health и статика, каталог/install/run — следующий этап.
+Локальный клиентский интерфейс запускается командой `decli ui` на `http://127.0.0.1:7373`. Сервер слушает только loopback, раздаёт проверенную UI-сборку из `DECLI_HOME/ui` (или `--ui-source`) и защищает `/api/v1` сессионным токеном; интерфейс показывает каталог, устанавливает пакеты и запускает команды через формы из спецификации.
 
 ## Документация
 
@@ -188,10 +188,13 @@ make clean-logs
 ```
 packages/
 ├── schema/       # @decli/schema: загрузка форматов, $include, Zod-схема
-└── core/         # @decli/core: runtime, storage, build, публичный API
+├── core/         # @decli/core: runtime, storage, build, публичный API
+├── sdk/          # @decli/sdk: дескрипторы команд и маппинг значений в argv
+└── ui-forms/     # @decli/ui-forms: формы из дескрипторов
 
 apps/
 ├── client/       # @decli/client: process entrypoint и platform-команды
+├── client-web/   # @decli/client-web: исходники статической UI-сборки
 └── registry/     # registry service и server web UI
 
 spec/             # нормативная спека, JSON Schema и эталонные примеры

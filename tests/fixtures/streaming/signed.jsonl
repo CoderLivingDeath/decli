@@ -1,0 +1,8 @@
+{"seq":1,"type":"stream.hello","id":"hello-1","payload":{"streamId":"stream-signed","protocolVersion":"1.0.0","capabilities":[]}}
+{"seq":2,"type":"cli.create","id":"cli-1","payload":{"name":"demo","description":"Demo CLI"}}
+{"seq":3,"type":"command.create","id":"status-create","payload":{"commandId":"status","spec":{"description":"Show status"}}}
+{"seq":4,"type":"script.create","id":"status-script","payload":{"commandId":"status","scriptId":"main","language":"ts"}}
+{"seq":5,"type":"script.append","id":"status-append","payload":{"commandId":"status","scriptId":"main","chunk":"export function run(): number {\n  return 0;\n}\n"}}
+{"seq":6,"type":"script.seal","id":"status-seal","payload":{"commandId":"status","scriptId":"main"}}
+{"seq":7,"type":"command.bind","id":"status-bind","payload":{"commandId":"status","handler":{"scriptId":"main","export":"run"}}}
+{"seq":8,"type":"command.commit","id":"status-commit","payload":{"commandId":"status","digest":"sha256:72b5a694fada5a73027620ac638d25b124199764fa73a1b38ac9161fe31f6d46","signature":{"keyId":"release","value":"HrREvJumc9o6-pvYVQK9hbn4AqxBGINGmIZoYHQa6FIQ2Mu0B8nhjzP-hhwseNfrgB_HyLsZSLYZTX9a20zWCg"}}}

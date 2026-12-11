@@ -54,7 +54,7 @@ packages/
 │       ├── formats.ts  # JSON/TOML/YAML/TS + $include
 │       ├── issues.ts   # нормализация ошибок схемы
 │       └── index.ts    # публичный API схемы
-└── core/               # @decli/core
+├── core/               # @decli/core
     └── src/
         ├── runtime/
         │   ├── run.ts          # runProgram / runCli, resolvePath, lifecycle
@@ -81,11 +81,16 @@ packages/
         │   └── entry.ts        # virtual entry
         ├── validate.ts         # CLI-валидатор
         └── index.ts            # публичный API
+├── sdk/                # @decli/sdk: дескрипторы и argv
+└── ui-forms/           # @decli/ui-forms: формы из дескрипторов
+
 apps/
 ├── client/             # @decli/client
 │   └── src/
 │       ├── bin/decli.ts  # process entrypoint
-│       └── platform/     # pack, publish, install, run
+│       ├── platform/     # pack, publish, install, run
+│       └── ui/           # decli ui: сервер, API v1, сессия, кэш сборки
+├── client-web/         # @decli/client-web: React/Vite исходники UI
 └── registry/           # @decli/registry
     ├── src/
     │   ├── app.ts        # HTTP router: /healthz, /readyz, /v1, /ui
@@ -106,6 +111,7 @@ apps/
 - `tests/build.test.ts` — сборка, запуск бандла, TS inline-хендлеры, assets, include, ошибки.
 - `tests/cli.test.ts` — `packages/core/src/validate.ts`, `--json`, `--storages`.
 - `tests/platform/` — pack, publish/search/install/run, локальное SQLite-хранилище и registry-клиент.
+- `tests/ui/` — `decli ui`: сервер и guard'ы, API, argv-паритет, кэш сборки, формы и клиентский API.
 - `apps/registry/tests/unit.test.ts` — подписи, digest, манифест и токены без БД.
 - `apps/registry/tests/web.test.ts` — HTML-рендеринг, экранирование, состояния версий.
 - `apps/registry/tests/integration.test.ts` — PostgreSQL, публикация, visibility, hidden-версии, audit и HTTP/UI-маршруты.
@@ -130,8 +136,8 @@ apps/
 Известные ограничения текущей версии:
 
 - `decli build` реализован как ESM single-file MVP: без CJS, `deno`/`neutral`, `embedSpec: false`, external sourcemap и loader `file`.
-- Server Web UI реализован server-rendered в `apps/registry`; отдельных `apps/server-web`, `packages/ui-kit` и `packages/ui-forms` пока нет.
-- Client Web UI и команда `decli ui` ещё не реализованы.
+- Server Web UI реализован server-rendered в `apps/registry`; отдельных `apps/server-web` и `packages/ui-kit` пока нет.
+- Client Web UI (`apps/client-web`) и `decli ui` реализованы; формы строятся через `packages/sdk` и `packages/ui-forms`.
 - Streaming runtime, workflow engine и adaptive generation относятся к будущим этапам.
 - Sandbox для обработчиков отсутствует.
 - Ротация логов отсутствует.

@@ -144,25 +144,25 @@ export async function resumeWorkflow(
 
     if (state.workflowDigest !== plan.digest) {
       throw new WorkflowStateError(
-        `workflow "${plan.definition.name}" changed since run "${runId}" started`,
+        `workflow "${plan.definition.name}" changed since run "${runId}" started; state at "${path}"`,
       );
     }
 
     if (state.status === "completed") {
       throw new WorkflowStateError(
-        `workflow run "${runId}" is already completed`,
+        `workflow "${plan.definition.name}" run "${runId}" is already completed; state at "${path}"`,
       );
     }
 
     if (state.status === "failed") {
       throw new WorkflowStateError(
-        `workflow run "${runId}" is already failed`,
+        `workflow "${plan.definition.name}" run "${runId}" is already failed; state at "${path}"`,
       );
     }
 
     if (state.steps.some((step) => step.status === "failed")) {
       throw new WorkflowStateError(
-        `workflow run "${runId}" contains a failed step`,
+        `workflow "${plan.definition.name}" run "${runId}" contains a failed step; state at "${path}"`,
       );
     }
 

@@ -206,11 +206,13 @@ export async function createGroup(
   if (row === undefined) {
     return null;
   }
-  await sql`
-    INSERT INTO group_permissions (group_name, permission)
-    SELECT ${input.name}, entry.permission
-    FROM jsonb_array_elements_text(CAST(${JSON.stringify(input.permissions)} AS jsonb)) AS entry(permission)
-  `;
+  for (const permission of input.permissions) {
+    await sql`
+      INSERT INTO group_permissions (group_name, permission)
+      VALUES (${input.name}, ${permission})
+      ON CONFLICT (group_name, permission) DO NOTHING
+    `;
+  }
   return {
     name: String(row.name),
     permissions: input.permissions,

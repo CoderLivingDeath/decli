@@ -138,7 +138,7 @@ apps/
 - `decli build` реализован как ESM single-file MVP: без CJS, `deno`/`neutral`, `embedSpec: false`, external sourcemap и loader `file`.
 - Server Web UI реализован server-rendered в `apps/registry`; отдельных `apps/server-web` и `packages/ui-kit` пока нет.
 - Client Web UI (`apps/client-web`) и `decli ui` реализованы; формы строятся через `packages/sdk` и `packages/ui-forms`.
-- Streaming runtime, workflow engine и adaptive generation относятся к будущим этапам.
+- Streaming runtime реализован в `packages/protocol`, `packages/streaming`, `packages/codecs`, `packages/transports`; workflow engine и adaptive generation относятся к будущим этапам.
 - Sandbox для обработчиков отсутствует.
 - Ротация логов отсутствует.
 

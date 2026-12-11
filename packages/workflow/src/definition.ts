@@ -414,7 +414,7 @@ export async function prepareWorkflow(workflowPath: string): Promise<WorkflowPla
       );
     }
 
-    validateInputNames(step, command);
+    validateStepInputs(step, command);
     configs.set(step.id, config);
     commands.set(step.id, command);
   }
@@ -478,7 +478,8 @@ function findAlias(
   return undefined;
 }
 
-function validateInputNames(step: WorkflowStep, command: CommandSpec): void {
+/** Проверяет, что входы шага объявлены командой; общий код для статических и сгенерированных шагов. */
+export function validateStepInputs(step: WorkflowStep, command: CommandSpec): void {
   const argNames = new Set((command.args ?? []).map((arg) => arg.name));
 
   for (const name of Object.keys(step.args ?? {})) {

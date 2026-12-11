@@ -6,6 +6,7 @@ export {
   parseWorkflow,
   prepareWorkflow,
   resolveCommand,
+  validateStepInputs,
   workflowDigest,
   type WorkflowDefinition,
   type WorkflowPlan,
@@ -27,6 +28,7 @@ export {
   type WorkflowStatus,
 } from "./state";
 export {
+  executeWorkflowStep,
   resumeWorkflow,
   runWorkflow,
   type WorkflowOptions,

@@ -196,7 +196,7 @@ async function executePlan(
       continue;
     }
 
-    const result = await executeStep(plan, step, completed, options);
+    const result = await executeWorkflowStep(plan, step, completed, options);
     state.steps.push(result);
     state.updatedAt = result.finishedAt;
 
@@ -235,7 +235,8 @@ async function executePlan(
   };
 }
 
-async function executeStep(
+/** Выполняет один шаг через общий путь runCli; используется статическими и сгенерированными шагами. */
+export async function executeWorkflowStep(
   plan: WorkflowPlan,
   step: WorkflowStep,
   completed: ReadonlyMap<string, StepResult>,

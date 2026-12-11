@@ -26,7 +26,7 @@
 | 01 | Core Runtime | реализован, спеки в `specify-platform-stages` | Декларативный runtime, хранилища, сборка |
 | 02 | Registry & Client | реализован (MVP) | Установка, запуск и публикация пакетов |
 | 03 | Web Interfaces | реализован | Клиентский и серверный веб-интерфейсы |
-| 04 | Streaming Runtime | план | Потоковое создание и ревизии команд |
+| 04 | Streaming Runtime | реализован | Потоковое создание и ревизии команд |
 | 05 | Workflow Engine | план | Поэтапное исполнение с сохранением состояния |
 | 06 | Adaptive Generation | план | Генерация следующего шага по результату |
 | 07 | Extended Distribution | план | CBOR, YAML, XML SFC, дополнительные транспорты |
@@ -139,6 +139,8 @@ flowchart LR
 
 ### Этап 04. Streaming Runtime
 
+**Статус:** реализован (`packages/protocol`, `packages/streaming`, `packages/codecs`, `packages/transports`); нормативные спеки зафиксированы изменением `add-streaming-protocol`.
+
 **MVP:**
 
 - Протокол событий JSONL поверх stdio и HTTP streaming.
@@ -157,13 +159,13 @@ flowchart LR
 
 **Критерии завершения:**
 
-- [ ] Эталонный JSONL-поток создаёт команду, доступную до завершения следующей команды.
-- [ ] `script.append` без `script.seal` не приводит к исполнению.
-- [ ] Ревизия с неверным digest отклоняется.
-- [ ] Один и тот же поток через stdio и HTTP даёт одинаковый набор команд и ревизий.
-- [ ] `stream.hello` с несовместимым major отклоняется до сборки; совместимый minor принимается.
-- [ ] Событие неизвестного типа без объявленной возможности отклоняется.
-- [ ] Во время исполнения команда закреплена за одной ревизией.
+- [x] Эталонный JSONL-поток создаёт команду, доступную до завершения следующей команды.
+- [x] `script.append` без `script.seal` не приводит к исполнению.
+- [x] Ревизия с неверным digest отклоняется.
+- [x] Один и тот же поток через stdio и HTTP даёт одинаковый набор команд и ревизий.
+- [x] `stream.hello` с несовместимым major отклоняется до сборки; совместимый minor принимается.
+- [x] Событие неизвестного типа без объявленной возможности отклоняется.
+- [x] Во время исполнения команда закреплена за одной ревизией.
 
 ### Этап 05. Workflow Engine
 
@@ -239,7 +241,7 @@ flowchart LR
 | 02 | `add-workspace-layout` | без новых способностей (механический перенос) | архив |
 | 03 | `add-client-web-ui` | `web/client-ui`, `web/forms` | архив |
 | 03 | `add-server-web-ui` | `web/server-ui`, `web/package-admin` | архив |
-| 04 | `add-streaming-protocol` | `streaming/events`, `streaming/assembler`, `streaming/revisions` | план |
+| 04 | `add-streaming-protocol` | `streaming/events`, `streaming/assembler`, `streaming/revisions` | архив |
 | 05 | `add-workflow-engine` | `workflow/steps`, `workflow/state` | план |
 | 06 | `add-adaptive-generation` | `generation/next-step`, `generation/ai-adapter` | план |
 | 07 | `add-extended-codecs` | `streaming/cbor`, `streaming/yaml`, `streaming/events`, `distribution/xml-sfc`, `cli/config` | план |

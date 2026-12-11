@@ -7,6 +7,12 @@ export interface AuthToken {
   permissions: string[];
 }
 
+// The registry only depends on this interface, so another provider (OIDC) can
+// replace static tokens without changing the client request format.
+export interface AuthProvider {
+  authenticate(authorization: string | null): Promise<AuthToken | null>;
+}
+
 export const TOKEN_PERMISSIONS = ["publish", "admin"] as const;
 
 export interface TokenSummary {
@@ -309,6 +315,12 @@ export async function authenticate(
     permissions: [
       ...new Set([...permissionsOf(row.permissions), ...permissionsOf(row.group_permissions)]),
     ],
+  };
+}
+
+export function createTokenProvider(sql: Database): AuthProvider {
+  return {
+    authenticate: (authorization) => authenticate(sql, authorization),
   };
 }
 

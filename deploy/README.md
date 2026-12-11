@@ -40,6 +40,8 @@ Smoke-проверка (health, readiness, UI, publish, search):
 | `DECLI_REGISTRY_IMAGE`, `DECLI_VERSION` | Pinned image и тег |
 | `REGISTRY_BIND`, `REGISTRY_PORT` | Публикация порта (по умолчанию `127.0.0.1:8080`) |
 | `DECLI_MAX_PACKAGE_BYTES` | Лимит тела пакета |
+| `DECLI_OIDC_ISSUER`, `DECLI_OIDC_CLIENT_ID` | Включают OIDC-провайдер вместо статических токенов (задаются вместе) |
+| `DECLI_OIDC_AUDIENCE`, `DECLI_OIDC_PERMISSIONS` | Ожидаемая audience (по умолчанию client id) и права OIDC-пользователя (по умолчанию `publish`) |
 
 `deploy/.env` не коммитится. `deploy/smoke-key.json` — **только для разработки**; для реального развёртывания замените ключ и `DECLI_TRUSTED_KEYS`.
 

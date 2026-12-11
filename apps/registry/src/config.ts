@@ -1,4 +1,12 @@
 import { resolve } from "node:path";
+import { normalizePermissions } from "./auth";
+
+export interface OidcConfig {
+  issuer: string;
+  clientId: string;
+  audience: string;
+  permissions: string[];
+}
 
 export interface RegistryConfig {
   databaseUrl: string;
@@ -7,6 +15,7 @@ export interface RegistryConfig {
   trustedKeys: Record<string, Uint8Array>;
   port: number;
   maxPackageBytes: number;
+  oidc?: OidcConfig;
 }
 
 export interface LoadConfigOptions {
@@ -51,6 +60,33 @@ function parseTrustedKeys(raw: string | undefined): Record<string, Uint8Array> {
   return keys;
 }
 
+function parseOidc(env: Record<string, string | undefined>): OidcConfig | undefined {
+  const issuer = env.DECLI_OIDC_ISSUER?.trim();
+  const clientId = env.DECLI_OIDC_CLIENT_ID?.trim();
+  if (issuer === undefined && clientId === undefined) {
+    return undefined;
+  }
+  if (issuer === undefined || issuer === "" || clientId === undefined || clientId === "") {
+    throw new Error("DECLI_OIDC_ISSUER and DECLI_OIDC_CLIENT_ID must be set together");
+  }
+
+  const rawPermissions = env.DECLI_OIDC_PERMISSIONS?.trim();
+  const permissions =
+    rawPermissions === undefined || rawPermissions === ""
+      ? ["publish"]
+      : normalizePermissions(rawPermissions.split(/[\s,]+/).filter((item) => item.length > 0));
+  if (permissions === null) {
+    throw new Error("DECLI_OIDC_PERMISSIONS must list publish and/or admin");
+  }
+
+  return {
+    issuer,
+    clientId,
+    audience: env.DECLI_OIDC_AUDIENCE?.trim() || clientId,
+    permissions,
+  };
+}
+
 export function loadConfig(
   env: Record<string, string | undefined> = process.env,
   options: LoadConfigOptions = {},
@@ -75,5 +111,6 @@ export function loadConfig(
     trustedKeys: parseTrustedKeys(env.DECLI_TRUSTED_KEYS),
     port,
     maxPackageBytes,
+    oidc: parseOidc(env),
   };
 }

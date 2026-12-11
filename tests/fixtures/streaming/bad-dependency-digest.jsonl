@@ -1,0 +1,15 @@
+{"seq":1,"type":"stream.hello","id":"hello-1","payload":{"streamId":"stream-bad-dependency-digest","protocolVersion":"1.0.0","capabilities":[]}}
+{"seq":2,"type":"cli.create","id":"cli-1","payload":{"name":"demo","description":"Demo CLI"}}
+{"seq":3,"type":"command.create","id":"deploy-create","payload":{"commandId":"deploy","spec":{"description":"Deploy the app"}}}
+{"seq":4,"type":"script.create","id":"deploy-script","payload":{"commandId":"deploy","scriptId":"main","language":"ts"}}
+{"seq":5,"type":"script.append","id":"deploy-append","payload":{"commandId":"deploy","scriptId":"main","chunk":"export function run(): number {\n  return 0;\n}\n"}}
+{"seq":6,"type":"script.seal","id":"deploy-seal","payload":{"commandId":"deploy","scriptId":"main"}}
+{"seq":7,"type":"command.bind","id":"deploy-bind","payload":{"commandId":"deploy","handler":{"scriptId":"main","export":"run"}}}
+{"seq":8,"type":"dependency.declare","id":"deploy-requires-base","payload":{"commandId":"deploy","requires":"base"}}
+{"seq":9,"type":"command.commit","id":"deploy-commit","payload":{"commandId":"deploy"}}
+{"seq":10,"type":"command.create","id":"base-create","payload":{"commandId":"base","spec":{"description":"Base command"}}}
+{"seq":11,"type":"script.create","id":"base-script","payload":{"commandId":"base","scriptId":"main","language":"ts"}}
+{"seq":12,"type":"script.append","id":"base-append","payload":{"commandId":"base","scriptId":"main","chunk":"export function run(): number {\n  return 0;\n}\n"}}
+{"seq":13,"type":"script.seal","id":"base-seal","payload":{"commandId":"base","scriptId":"main"}}
+{"seq":14,"type":"command.bind","id":"base-bind","payload":{"commandId":"base","handler":{"scriptId":"main","export":"run"}}}
+{"seq":15,"type":"command.commit","id":"base-commit","payload":{"commandId":"base","digest":"sha256:0000000000000000000000000000000000000000000000000000000000000000"}}

@@ -212,7 +212,7 @@ describe("script.append chunk limit", () => {
 
 describe("runStreamSession", () => {
   test("a valid piped stream exits 0 with ready first and summary last", async () => {
-    const { code, events, diagnostics } = await runPiped(fixture("valid.jsonl"));
+    const { code, events, diagnostics } = await runPiped(fixture("two-commands.jsonl"));
 
     expect(code).toBe(0);
     expect(events[0]).toMatchObject({ seq: 1, type: "stream.ready" });

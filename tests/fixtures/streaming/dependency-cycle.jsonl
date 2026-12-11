@@ -1,0 +1,6 @@
+{"seq":1,"type":"stream.hello","id":"hello-1","payload":{"streamId":"stream-dependency-cycle","protocolVersion":"1.0.0","capabilities":[]}}
+{"seq":2,"type":"cli.create","id":"cli-1","payload":{"name":"demo","description":"Demo CLI"}}
+{"seq":3,"type":"command.create","id":"a-create","payload":{"commandId":"a","spec":{"description":"Command A"}}}
+{"seq":4,"type":"command.create","id":"b-create","payload":{"commandId":"b","spec":{"description":"Command B"}}}
+{"seq":5,"type":"dependency.declare","id":"a-requires-b","payload":{"commandId":"a","requires":"b"}}
+{"seq":6,"type":"dependency.declare","id":"b-requires-a","payload":{"commandId":"b","requires":"a"}}

@@ -15,7 +15,8 @@ export class DependencyGraph {
   }
 
   /**
-   * Добавляет ребро. Повторное объявление того же ребра идемпотентно.
+   * Объявляет зависимость команды. Повтор с тем же `requires` идемпотентен,
+   * другой `requires` для уже объявленной команды — конфликт.
    * Возвращает `true`, если граф изменился.
    */
   declare(commandId: string, requires: string, eventId: string): boolean {
@@ -29,12 +30,17 @@ export class DependencyGraph {
 
     const edges = this.#edges.get(commandId);
 
-    if (edges?.has(requires) === true) {
-      return false;
-    }
+    if (edges !== undefined) {
+      if (edges.has(requires)) {
+        return false;
+      }
 
-    const next = edges ?? new Set<string>();
-    next.add(requires);
+      throw new AssemblyError(
+        "dependency_conflict",
+        `command "${commandId}" already depends on "${[...edges].join('", "')}"; cannot also require "${requires}"`,
+        { eventId, commandId },
+      );
+    }
 
     if (this.#reaches(requires, commandId)) {
       throw new AssemblyError(
@@ -44,7 +50,7 @@ export class DependencyGraph {
       );
     }
 
-    this.#edges.set(commandId, next);
+    this.#edges.set(commandId, new Set([requires]));
     return true;
   }
 

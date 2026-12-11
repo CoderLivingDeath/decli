@@ -4,7 +4,7 @@
 
 Конфиг можно писать на **JSON**, **TOML**, **YAML** или **TypeScript**, дробить через `$include` и валидировать до запуска.
 
-> Статус: экспериментальный `0.1.0`. Нормативный формат — [`spec/spec.md`](./spec/spec.md). `decli build` реализован для ESM single-file MVP.
+> Статус: экспериментальный `0.1.0`. Нормативный формат — [`spec/spec.md`](./spec/spec.md). `decli build` поддерживает ESM/CJS, node/bun/deno/neutral, `embedSpec: true|false` и inline/external source maps.
 
 ## Возможности
 
@@ -15,16 +15,18 @@
 - Валидаторы значений аргументов/опций и валидаторы команд.
 - Хуки `beforeParse`, `afterParse`, `beforeRun`, `afterRun`, `help`, `log`, `onError`.
 - Сниппеты `$include` с рекурсией, слиянием и защитой от циклов.
+- XML SFC `.decli.xml`: конфиг и скрипты в одном файле.
+- `--watch`, `--dry-run`, i18n help/errors (en/ru).
 - Хранилища `config`, `env`, `log`, `temp`, `custom` с lifecycle-политиками.
-- Сборка `decli build` в один ESM-файл без исходного конфига.
+- Сборка `decli build`: ESM/CJS, node/bun/deno/neutral, `embedSpec: true|false`, inline/external source maps, ассеты `text`/`json`/`file`/`dataurl`/`base64`, `legalComments`.
 - Публичный API для встраивания в другие Bun-приложения.
-- Streaming runtime: JSONL-протокол, сборка команд из событий и ревизии; библиотечные точки входа для stdio и HTTP без отдельной CLI-команды.
-- Workflow engine: последовательные шаги из команд конфигов, сохранение состояния после каждого шага и resume после прерывания.
+- Streaming runtime: JSONL/CBOR/YAML, сборка команд из событий и ревизии; транспорты stdio, HTTP, SSE и WebSocket.
+- Workflow engine: последовательные шаги из команд конфигов, состояние после каждого шага, resume; adaptive generation по результату предыдущего шага через HTTP-адаптер.
 - CLI-валидатор конфигов и хранилищ.
-- Registry на PostgreSQL с публикацией, поиском, токенами и скачиванием пакетов.
+- Registry на PostgreSQL: публикация, поиск, токены, RBAC-группы, OIDC, S3-хранилище, каналы `stable`/`beta`.
 - Клиентские команды `pack`, `publish`, `login`, `search`, `install`, `update`, `list`, `uninstall`, `run`, `ui`.
-- Server Web UI: каталог, публикация, видимость пакетов и скрытие версий.
-- Bun workspaces: `packages/schema`, `packages/core`, `apps/client`, `apps/registry`.
+- Server Web UI: каталог, публикация, видимость пакетов, скрытие версий, управление токенами/группами и audit log.
+- Bun workspaces: `packages/schema`, `core`, `protocol`, `codecs`, `transports`, `streaming`, `sdk`, `ui-forms`, `workflow`, `generation`; `apps/client`, `client-web`, `registry`.
 
 ## Быстрый старт
 
@@ -96,10 +98,11 @@ decli <config> <command> [args...] [options...]
 ```
 
 - `<config>` — первый позиционный аргумент, путь относительно `cwd`.
-- Формат определяется расширением: `.json`, `.toml`, `.yaml/.yml`, `.ts/.mts/.cts`, `.js/.mjs/.cjs`.
+- Формат определяется расширением: `.json`, `.toml`, `.yaml/.yml`, `.ts/.mts/.cts`, `.js/.mjs/.cjs`, `.decli.xml`.
 - `--help`/`--version` **до** конфига относятся к раннеру, **после** — к описанному CLI.
 - Глобальные флаги: `-h/--help`, `-V/--version`, `-v/--verbose`, `-q/--quiet`, `--dry-run`.
-- `decli --watch <config> <command> ...` перезапускает команду при изменении конфига.
+- `decli --watch <config> <command> ...` перезапускает команду при изменении конфига (JSON/TOML/YAML/XML).
+- Язык help/ошибок: `DECLI_LANG` → `LC_ALL` → `LC_MESSAGES` → `LANG`; поддержаны `en` и `ru`.
 
 ## Платформа
 
@@ -111,7 +114,7 @@ decli login http://127.0.0.1:8080 --token "$DECLI_ADMIN_TOKEN"
 decli publish ./dist/infra-1.0.0.tar.gz
 decli search infra
 decli install infra@1.0.0
-decli update infra
+decli update infra --channel beta
 decli run infra status
 decli ui --port 7373
 ```
@@ -122,7 +125,7 @@ decli ui --port 7373
 bun apps/client/src/bin/decli.ts pack --config ./cli.json --key ./signing-key.json
 ```
 
-Server Web UI registry доступен на `http://127.0.0.1:8080/ui`: каталог, вход по токену, публикация архивов, смена `public`/`internal`, скрытие версий и audit log. Подробности — в [README registry](./apps/registry/README.md) и [инструкции по развёртыванию](./deploy/README.md).
+Server Web UI registry доступен на `http://127.0.0.1:8080/ui`: каталог, вход по токену, публикация архивов, смена `public`/`internal`, скрытие версий, управление токенами/группами и audit log. Подробности — в [README registry](./apps/registry/README.md) и [инструкции по развёртыванию](./deploy/README.md).
 
 Локальный клиентский интерфейс запускается командой `decli ui` на `http://127.0.0.1:7373`. Сервер слушает только loopback, раздаёт проверенную UI-сборку из `DECLI_HOME/ui` (или `--ui-source`) и защищает `/api/v1` сессионным токеном; `decli install` заранее кеширует совместимую сборку из `--ui-source` / `DECLI_UI_SOURCE`, чтобы первый запуск работал офлайн; интерфейс показывает каталог, устанавливает пакеты и запускает команды через формы из спецификации.
 
@@ -216,15 +219,16 @@ make clean-logs
 
 ```
 packages/
-├── schema/       # @decli/schema: загрузка форматов, $include, Zod-схема
+├── schema/       # @decli/schema: загрузка форматов, $include, Zod-схема, XML SFC
 ├── core/         # @decli/core: runtime, storage, build, публичный API
 ├── protocol/     # @decli/protocol: конверт событий, handshake, sequence/replay
-├── codecs/       # @decli/codecs: JSONL-кодек
-├── transports/   # @decli/transports: stdio и one-way HTTP
+├── codecs/       # @decli/codecs: JSONL, CBOR, YAML
+├── transports/   # @decli/transports: stdio, HTTP, SSE, WebSocket
 ├── streaming/    # @decli/streaming: assembler, реестр команд, ревизии
 ├── sdk/          # @decli/sdk: дескрипторы команд и маппинг значений в argv
 ├── ui-forms/     # @decli/ui-forms: формы из дескрипторов
-└── workflow/     # @decli/workflow: workflow-документ, исполнение и состояние
+├── workflow/     # @decli/workflow: workflow-документ, исполнение и состояние
+└── generation/   # @decli/generation: adaptive contracts, HTTP-адаптер, next-step
 
 apps/
 ├── client/       # @decli/client: process entrypoint и platform-команды
@@ -239,11 +243,11 @@ tests/            # unit/integration тесты
 
 ## Ограничения
 
-- `decli build` поддерживает только ESM, `platform: "node" | "bun"`, `embedSpec: true`, ассеты `text`/`json` и single-file output. CJS, deno/neutral, `embedSpec: false`, `file`-loader и external sourcemaps пока не реализованы.
+- `decli build` поддерживает ESM/CJS, `platform: "node" | "bun" | "deno" | "neutral"`, `embedSpec: true|false`, inline/external source maps, ассеты `text`/`json`/`file`/`dataurl`/`base64` и `legalComments`. `file`-ассеты и external maps добавляют файлы рядом с бандлом; storages остаются внешними.
 - В бандл попадают runtime и используемые обработчики; storages и их данные остаются внешними.
-- Валидаторы и обработчики имеют полные права процесса; sandbox в v1 отсутствует.
+- Валидаторы и обработчики имеют полные права процесса; полноценный OS-sandbox не входит. Sandbox остаётся отдельной будущей задачей.
 - `decli ui` поднимает loopback-сервер, раздаёт UI-сборку и отдаёт API v1: каталог, дескрипторы команд, install и запуск команд дочерним процессом с выводом и exit code как у `decli run`.
-- Нет разрешения зависимостей между пакетами, сборки мусора и каналов релизов.
+- Нет разрешения зависимостей между пакетами и политик автообновления; каналы релизов `stable`/`beta` есть.
 - Adaptive generation поддерживает один сгенерированный шаг за раз и только HTTP-адаптер; adaptive resume, provider-адаптеры и мультиагентная оркестрация отложены.
-- TLS и reverse proxy не входят в `deploy/`: наружу публикуется только loopback-порт, для внешнего доступа нужен отдельный прокси.
+- `deploy/` публикует registry на loopback; внешний reverse proxy/TLS (Caddy и т.п.) настраивается отдельно и в репозиторий не входит.
 - `spec/schema.json` описывает уже раскрытый конфиг: файлы с `$include` проверяйте через `bun run validate`.

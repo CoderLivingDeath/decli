@@ -34,6 +34,9 @@ import {
   type SignaturePolicy,
 } from "./revisions";
 
+/** Предел одного чанка `script.append` в байтах UTF-8. */
+export const MAX_SCRIPT_CHUNK_BYTES = 256 * 1024;
+
 /** Поля результата `stream.ready`. */
 export interface ReadyPayload {
   readonly streamId: string;
@@ -193,6 +196,17 @@ export class Assembler {
   /** Код выхода потока: 0 — собрано, 2 — любое отклонение. */
   get exitCode(): number {
     return this.#failed === undefined ? 0 : 2;
+  }
+
+  /** Фиксирует фатальную ошибку транспорта (например, кодека) один раз. */
+  fail(error: AssemblyError): readonly StreamResultEvent[] {
+    if (this.#failed !== undefined) {
+      return [];
+    }
+
+    const start = this.#results.length;
+    this.#fail(error);
+    return this.#results.slice(start);
   }
 
   /** Конфиг Core для help и dispatch; команды появляются только после commit. */
@@ -495,6 +509,14 @@ export class Assembler {
       throw new AssemblyError(
         "script_sealed",
         `script "${script.id}" is already sealed`,
+        { eventId: event.id, commandId: command.id },
+      );
+    }
+
+    if (Buffer.byteLength(chunk, "utf8") > MAX_SCRIPT_CHUNK_BYTES) {
+      throw new AssemblyError(
+        "chunk_too_long",
+        `event ${event.id}: chunk exceeds ${MAX_SCRIPT_CHUNK_BYTES} bytes`,
         { eventId: event.id, commandId: command.id },
       );
     }

@@ -1,16 +1,24 @@
 import type { StreamEvent } from "@decli/protocol";
 
 /** Код ошибки кодека, переносимый в `stream.error`. */
-export type JsonlErrorCode = "codec_malformed_line";
+export type JsonlErrorCode = "codec_malformed_line" | "line_too_long";
+
+/** Предел строки JSONL в байтах, не считая перевода строки. */
+export const MAX_JSONL_LINE_BYTES = 1024 * 1024;
 
 /** Ошибка разбора JSONL-строки; номер строки считается с единицы. */
 export class JsonlDecodeError extends Error {
-  readonly code: JsonlErrorCode = "codec_malformed_line";
+  readonly code: JsonlErrorCode;
   readonly line: number;
 
-  constructor(message: string, line: number) {
+  constructor(
+    message: string,
+    line: number,
+    code: JsonlErrorCode = "codec_malformed_line",
+  ) {
     super(`line ${line}: ${message}`);
     this.name = "JsonlDecodeError";
+    this.code = code;
     this.line = line;
   }
 }
@@ -47,6 +55,7 @@ export function encodeJsonl(event: StreamEvent): string {
 /**
  * Инкрементальный декодер JSONL: строки выдаются по мере поступления чанков,
  * пустые строки пропускаются, последняя строка без перевода строки входит в EOF.
+ * Строка длиннее 1 MiB отклоняется с `line_too_long` и не буферизуется целиком.
  * После ошибки декодер терминален: следующие строки не применяются.
  */
 export class JsonlDecoder {
@@ -67,11 +76,25 @@ export class JsonlDecoder {
 
   async push(chunk: string | Uint8Array): Promise<void> {
     this.#assertAlive();
-    this.#buffer = concat(
-      this.#buffer,
-      typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk,
-    );
-    await this.#drain();
+    const bytes =
+      typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk;
+    let start = 0;
+
+    for (;;) {
+      const end = bytes.indexOf(NEWLINE, start);
+
+      if (end < 0) {
+        this.#extend(bytes.subarray(start));
+        return;
+      }
+
+      this.#extend(bytes.subarray(start, end));
+      const line = this.#buffer;
+      this.#buffer = new Uint8Array(0);
+      this.#line += 1;
+      start = end + 1;
+      await this.#emit(line);
+    }
   }
 
   async end(): Promise<void> {
@@ -85,25 +108,21 @@ export class JsonlDecoder {
     }
   }
 
-  async #drain(): Promise<void> {
-    let start = 0;
-
-    for (;;) {
-      const end = this.#buffer.indexOf(NEWLINE, start);
-
-      if (end < 0) {
-        break;
-      }
-
-      const line = this.#buffer.subarray(start, end);
-      start = end + 1;
-      this.#line += 1;
-      await this.#emit(line);
+  /** Дописывает незавершённую строку, не накапливая больше предела. */
+  #extend(segment: Uint8Array): void {
+    if (segment.length === 0) {
+      return;
     }
 
-    if (start > 0) {
-      this.#buffer = this.#buffer.slice(start);
+    if (this.#buffer.length + segment.length > MAX_JSONL_LINE_BYTES) {
+      throw this.#fail(
+        `line exceeds ${MAX_JSONL_LINE_BYTES} bytes`,
+        this.#line + 1,
+        "line_too_long",
+      );
     }
+
+    this.#buffer = concat(this.#buffer, segment);
   }
 
   async #emit(raw: Uint8Array): Promise<void> {
@@ -139,8 +158,12 @@ export class JsonlDecoder {
     }
   }
 
-  #fail(message: string, line: number): JsonlDecodeError {
-    const error = new JsonlDecodeError(message, line);
+  #fail(
+    message: string,
+    line: number,
+    code: JsonlErrorCode = "codec_malformed_line",
+  ): JsonlDecodeError {
+    const error = new JsonlDecodeError(message, line, code);
     this.#failed = true;
     this.#failure = error;
     return error;

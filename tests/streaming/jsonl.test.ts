@@ -104,7 +104,7 @@ describe("JSONL round trip", () => {
   });
 
   test("keeps a large payload intact across small chunks", async () => {
-    const chunk = "x".repeat(2 * 1024 * 1024);
+    const chunk = "x".repeat(512 * 1024);
     const event: StreamEvent = {
       seq: 7,
       type: "script.append",

@@ -11,7 +11,7 @@
 | `decli logout <registry>` | Удалить токен |
 | `decli search <query> [--json] [--registry <url>]` | Поиск в каталоге |
 | `decli publish <archive> [--registry <url>] [--token <token>]` | Опубликовать пакет |
-| `decli install <archive\|name[@version]> [--registry <url>]` | Установить пакет |
+| `decli install <archive\|name[@version]> [--registry <url>] [--ui-source <url>]` | Установить пакет и предзагрузить UI-сборку |
 | `decli update <name[@version]> [--channel stable\|beta] [--registry <url>]` | Обновить установленный пакет |
 | `decli update --all [--channel stable\|beta] [--registry <url>]` | Обновить все установленные пакеты |
 | `decli list` | Показать установленные пакеты |
@@ -23,6 +23,8 @@
 Registry берётся из `--registry`, затем `DECLI_REGISTRY`, затем `http://127.0.0.1:8080`. `decli install name` без версии ставит `latest` — старшую стабильную видимую версию.
 
 Если для registry сохранён токен через `decli login`, команды `search` и `install` отправляют его автоматически. Это нужно для internal-пакетов и не мешает публичным.
+
+После успешной установки `decli install` предзагружает совместимую UI-сборку из `--ui-source` или `DECLI_UI_SOURCE`, чтобы первый `decli ui` работал офлайн. Недоступный источник даёт предупреждение, а не ошибку установки.
 
 ## Быстрый старт
 

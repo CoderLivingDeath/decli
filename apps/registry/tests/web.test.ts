@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { PackageDetails } from "../src/catalog";
 import {
   escapeHtml,
+  renderAuditPage,
   renderCataloguePage,
   renderGroupsPage,
   renderLoginPage,
@@ -146,6 +147,49 @@ describe("web rendering", () => {
     expect(page).toContain('action="/ui/groups"');
     expect(page).toContain('action="/ui/groups/assign"');
     expect(page).toContain("/ui/groups/tokens/7/publishers/remove");
+  });
+
+  test("renders the audit log for administrators with a package filter", () => {
+    const page = renderAuditPage({
+      session: { tokenId: "1", canPublish: true, canAdmin: true },
+      packageFilter: "infra",
+      entries: [
+        {
+          id: "2",
+          actor: "bootstrap-admin",
+          action: "hide",
+          packageName: "infra",
+          version: "1.2.0",
+          createdAt: "2026-12-05T10:00:00.000Z",
+        },
+        {
+          id: "1",
+          actor: null,
+          action: "delete",
+          packageName: "infra",
+          version: "1.1.0",
+          createdAt: "2026-12-05T09:00:00.000Z",
+        },
+      ],
+    });
+
+    expect(page).toContain("Audit log");
+    expect(page).toContain('name="package"');
+    expect(page).toContain('value="infra"');
+    expect(page).toContain("bootstrap-admin");
+    expect(page).toContain("hide");
+    expect(page).toContain("/ui/packages/infra");
+    expect(page).toContain("1.2.0");
+  });
+
+  test("renders an empty audit log", () => {
+    const page = renderAuditPage({
+      session: { tokenId: "1", canPublish: true, canAdmin: true },
+      packageFilter: "",
+      entries: [],
+    });
+
+    expect(page).toContain("No audit records.");
   });
 
   test("renders login and publish forms", () => {

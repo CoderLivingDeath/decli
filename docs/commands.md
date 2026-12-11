@@ -54,7 +54,7 @@ decli spec/example.json build ./manifest.json --out ./dist
 | `decli logout <registry>` | Удалить сохранённый токен |
 | `decli search <query> [--json] [--registry <url>]` | Поиск пакетов |
 | `decli publish <archive> [--registry <url>] [--token <token>]` | Опубликовать пакет |
-| `decli install <archive\|name[@version]> [--registry <url>]` | Установить пакет |
+| `decli install <archive\|name[@version]> [--registry <url>] [--ui-source <url>]` | Установить пакет и предзагрузить UI-сборку |
 | `decli update <name[@version]> [--channel stable\|beta] [--registry <url>]` | Обновить установленный пакет |
 | `decli update --all [--channel stable\|beta] [--registry <url>]` | Обновить все установленные пакеты |
 | `decli list` | Показать установленные пакеты |
@@ -71,6 +71,7 @@ decli spec/example.json build ./manifest.json --out ./dist
 - `decli install name` ставит `latest` — старшую стабильную видимую версию.
 - `decli update <name>@beta` и `decli update --all --channel beta` разрешают `beta` в старшую версию канала, включая prerelease. Точная ссылка `name@version` каналы не использует.
 - Повторный `decli update` той же версии печатает `is up to date` и не меняет store; при ошибке скачивания или проверки рабочая версия остаётся установленной.
+- `decli install` после проверки пакета скачивает совместимую UI-сборку из `--ui-source` / `DECLI_UI_SOURCE`, чтобы первый `decli ui` работал офлайн. Уже проверенный кеш переиспользуется; сбой предзагрузки печатается предупреждением и не меняет код установки.
 - Registry выбирается так: `--registry` → `DECLI_REGISTRY` → `http://127.0.0.1:8080`.
 - Если токен сохранён через `decli login`, `search`, `install` и `update` отправляют его автоматически. Это нужно для internal-пакетов.
 - `decli ui` слушает только loopback: `127.0.0.1` (по умолчанию), `localhost` или `::1`; другой host — usage error с кодом `2`. Порт по умолчанию `7373`.

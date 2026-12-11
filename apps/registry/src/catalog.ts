@@ -370,6 +370,51 @@ export async function setVersionHidden(
   });
 }
 
+export interface AuditEntry {
+  id: string;
+  actor: string | null;
+  action: string;
+  packageName: string;
+  version: string | null;
+  createdAt: string;
+}
+
+export interface ListAuditOptions {
+  packageName?: string;
+  limit?: number;
+}
+
+export async function listAudit(
+  sql: Database,
+  options: ListAuditOptions = {},
+): Promise<AuditEntry[]> {
+  const packageName = options.packageName ?? null;
+  const limit = options.limit ?? 200;
+  const rows = await sql`
+    SELECT a.id, a.action, a.package_name, a.version, a.created_at, t.name AS actor
+    FROM audit_log a
+    LEFT JOIN tokens t ON t.id = a.actor_token_id
+    WHERE (${packageName}::text IS NULL OR a.package_name = ${packageName})
+    ORDER BY a.created_at DESC, a.id DESC
+    LIMIT ${limit}
+  `;
+
+  return rows.map((row: unknown) => {
+    const record = row as Record<string, unknown>;
+    return {
+      id: String(record.id),
+      actor: record.actor === null || record.actor === undefined ? null : asString(record.actor),
+      action: asString(record.action),
+      packageName: asString(record.package_name),
+      version:
+        record.version === null || record.version === undefined
+          ? null
+          : asString(record.version),
+      createdAt: asIso(record.created_at),
+    };
+  });
+}
+
 export async function recordDeletionAttempt(
   sql: Database,
   name: string,

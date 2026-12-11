@@ -17,10 +17,12 @@ import {
 } from "./auth";
 import {
   getPackage,
+  listAudit,
   listPackages,
   recordDeletionAttempt,
   setPackageVisibility,
   setVersionHidden,
+  type AuditEntry,
   type PackageDetails,
   type PackageSummary,
   type PackageVisibility,
@@ -85,6 +87,12 @@ export interface GroupsPageData {
   error?: string;
 }
 
+export interface AuditPageData {
+  session: WebSession | null;
+  entries: AuditEntry[];
+  packageFilter: string;
+}
+
 export function escapeHtml(value: unknown): string {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -139,6 +147,7 @@ function layout(title: string, session: WebSession | null, body: string): string
     ${session?.canPublish ? `<a href="/ui/publish">Publish</a>` : ""}
     ${session?.canAdmin ? `<a href="/ui/tokens">Tokens</a>` : ""}
     ${session?.canAdmin ? `<a href="/ui/groups">Groups</a>` : ""}
+    ${session?.canAdmin ? `<a href="/ui/audit">Audit</a>` : ""}
     ${account}
   </nav>
 </header>
@@ -250,6 +259,7 @@ export function renderPackagePage(data: PackagePageData): string {
 <h1>${escapeHtml(data.details.name)} ${visibilityBadge(data.details.visibility)}</h1>
 <p>${escapeHtml(data.details.description) || '<span class="muted">No description.</span>'}</p>
 ${messageBlock(data.message, data.error)}
+${data.session?.canAdmin ? `<p><a href="/ui/audit?package=${encodeURIComponent(data.details.name)}">Audit log</a></p>` : ""}
 <table>
   <thead><tr><th>Version</th><th>Revision</th><th>Digest</th><th>Published</th><th>Signature</th><th>State</th><th></th></tr></thead>
   <tbody>
@@ -433,6 +443,41 @@ ${rows}
     <button type="submit">Issue</button>
   </div>
 </form>`,
+  );
+}
+
+export function renderAuditPage(data: AuditPageData): string {
+  const rows =
+    data.entries.length === 0
+      ? `<tr><td colspan="5" class="muted">No audit records.</td></tr>`
+      : data.entries
+          .map(
+            (entry) => `<tr>
+  <td>${escapeHtml(entry.createdAt)}</td>
+  <td>${entry.actor === null ? '<span class="muted">—</span>' : escapeHtml(entry.actor)}</td>
+  <td><code>${escapeHtml(entry.action)}</code></td>
+  <td><a href="/ui/packages/${encodeURIComponent(entry.packageName)}">${escapeHtml(entry.packageName)}</a></td>
+  <td>${entry.version === null ? '<span class="muted">—</span>' : `<code>${escapeHtml(entry.version)}</code>`}</td>
+</tr>`,
+          )
+          .join("\n");
+
+  return layout(
+    "Audit",
+    data.session,
+    `<h1>Audit log</h1>
+<p class="muted">Administrative actions on published packages, newest first.</p>
+<form class="row" method="get" action="/ui/audit">
+  <input type="search" name="package" value="${escapeHtml(data.packageFilter)}" placeholder="Filter by package">
+  <button type="submit">Filter</button>
+  ${data.packageFilter.length > 0 ? `<a href="/ui/audit">Clear</a>` : ""}
+</form>
+<table>
+  <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Package</th><th>Version</th></tr></thead>
+  <tbody>
+${rows}
+  </tbody>
+</table>`,
   );
 }
 
@@ -725,6 +770,27 @@ export async function handleWeb(request: Request, context: WebContext): Promise<
     }
 
     return html(renderErrorPage(404, "route not found", session), 404);
+  }
+
+  if (segments[1] === "audit") {
+    if (segments.length !== 2) {
+      return html(renderErrorPage(404, "route not found", session), 404);
+    }
+    if (session === null) {
+      return redirect("/ui/login?next=%2Fui%2Faudit");
+    }
+    if (!session.canAdmin) {
+      return html(renderErrorPage(403, "admin permission required", session), 403);
+    }
+    if (request.method !== "GET") {
+      return html(renderErrorPage(405, "method not allowed", session), 405);
+    }
+    const packageFilter = (url.searchParams.get("package") ?? "").trim();
+    const entries = await listAudit(
+      context.sql,
+      packageFilter === "" ? {} : { packageName: packageFilter },
+    );
+    return html(renderAuditPage({ session, entries, packageFilter }));
   }
 
   if (segments[1] === "publish") {

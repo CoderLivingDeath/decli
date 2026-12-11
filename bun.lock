@@ -118,6 +118,14 @@
         "@types/react-dom": "^19.0.0",
       },
     },
+    "packages/workflow": {
+      "name": "@decli/workflow",
+      "version": "0.1.0",
+      "dependencies": {
+        "@decli/core": "workspace:*",
+        "@decli/schema": "workspace:*",
+      },
+    },
   },
   "packages": {
     "@babel/code-frame": ["@babel/code-frame@7.29.17", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.17", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-IdlVpcDeoDATtN2cfmnVk0A4XJKhu7SlpGuSaiOFdko09YC1MD07WokWUSEdw5R2o4o8VObX2LzViQW6VXnzkA=="],
@@ -179,6 +187,8 @@
     "@decli/transports": ["@decli/transports@workspace:packages/transports"],
 
     "@decli/ui-forms": ["@decli/ui-forms@workspace:packages/ui-forms"],
+
+    "@decli/workflow": ["@decli/workflow@workspace:packages/workflow"],
 
     "@esbuild/aix-ppc64": ["@esbuild/aix-ppc64@0.25.12", "", { "os": "aix", "cpu": "ppc64" }, "sha512-Hhmwd6CInZ3dwpuGTF8fJG6yoWmsToE+vYgD4nytZVxcu1ulHpUQRAB1UJ8+N1Am3Mz4+xOByoQoSZf4D+CpkA=="],
 

@@ -5,7 +5,13 @@ import { tmpdir } from "node:os";
 import { packCommand } from "../../apps/client/src/platform/pack";
 import { runPlatformCommand } from "../../apps/client/src/platform/commands";
 import { verifyArchive, type PackageManifest } from "../../apps/client/src/platform/package-format";
-import { blobPath, closeStore, listInstalls, openStore } from "../../apps/client/src/platform/store";
+import {
+  blobPath,
+  closeStore,
+  listInstallFiles,
+  listInstalls,
+  openStore,
+} from "../../apps/client/src/platform/store";
 
 const directories: string[] = [];
 
@@ -276,8 +282,9 @@ describe("registry client round trip", () => {
 
       const db = openStore(home);
       const installed = listInstalls(db)[0]!;
+      const storedFile = listInstallFiles(db, installed)[0]!;
       closeStore(db);
-      await Bun.write(blobPath(home, installed.archiveDigest), "corrupted");
+      await Bun.write(blobPath(home, storedFile.digest), "corrupted");
       sink.text = "";
       expect(
         await runPlatformCommand("run", ["demo", "greet", "Again"], {

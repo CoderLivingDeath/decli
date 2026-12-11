@@ -23,7 +23,16 @@ import {
   type ScriptRef,
   type ScriptState,
 } from "./lifecycle";
-import { CommandRegistry } from "./registry";
+import { CommandRegistry, type SealedScript } from "./registry";
+import {
+  RevisionError,
+  RevisionStore,
+  assertDigest,
+  scriptDigest,
+  type Revision,
+  type RevisionSignature,
+  type SignaturePolicy,
+} from "./revisions";
 
 /** Поля результата `stream.ready`. */
 export interface ReadyPayload {
@@ -130,7 +139,12 @@ export interface AssemblyFinish {
   readonly results: readonly StreamResultEvent[];
 }
 
-export interface AssemblerOptions extends StreamSessionOptions {}
+export interface AssemblerOptions extends StreamSessionOptions {
+  /** Политика подписи ревизии; по умолчанию `ignore`. */
+  readonly signaturePolicy?: SignaturePolicy;
+  /** Доверенные Ed25519-ключи как raw-байты, по `keyId`. */
+  readonly trustedKeys?: Readonly<Record<string, Uint8Array>>;
+}
 
 /**
  * Собирает приложение из событий потока и наполняет реестр только по commit.
@@ -139,18 +153,21 @@ export interface AssemblerOptions extends StreamSessionOptions {}
 export class Assembler {
   readonly session: StreamSession;
   readonly registry = new CommandRegistry();
+  readonly revisions: RevisionStore;
 
   readonly #dependencies = new DependencyGraph();
   readonly #commands = new Map<string, CommandState>();
   readonly #results: StreamResultEvent[] = [];
   #cli: CliDefinition | undefined;
   #streamId: string | undefined;
+  #protocolVersion: string | undefined;
   #resultSeq = 0;
   #failed: AssemblyError | undefined;
   #summary: StreamResultEvent | undefined;
 
   constructor(options: AssemblerOptions = {}) {
     this.session = new StreamSession(options);
+    this.revisions = new RevisionStore(options);
   }
 
   get cli(): CliDefinition | undefined {
@@ -187,8 +204,38 @@ export class Assembler {
     return this.registry.toCliConfig(this.#cli);
   }
 
+  /** Ревизия для запуска: `latest` или явный `sha256:...`; только из реестра. */
+  resolveRevision(commandId: string, reference = "latest"): Revision | undefined {
+    const registered = this.registry.resolve(commandId);
+
+    if (registered === undefined) {
+      return undefined;
+    }
+
+    const target = reference === "latest" ? registered.revision : reference;
+
+    return this.registry.revisions(commandId).some((entry) => entry.revision === target)
+      ? this.revisions.resolve(commandId, target)
+      : undefined;
+  }
+
+  /** Проверенная ревизия для запуска; дальнейшие коммиты её не меняют. */
+  async pinRevision(commandId: string, reference = "latest"): Promise<Revision> {
+    const revision = this.resolveRevision(commandId, reference);
+
+    if (revision === undefined) {
+      throw new RevisionError(
+        "revision_unknown",
+        `revision "${reference}" is not committed for command "${commandId}"`,
+        { commandId },
+      );
+    }
+
+    return this.revisions.verify(revision);
+  }
+
   /** Принимает одно событие; при отказе состояние не меняется. */
-  accept(input: unknown, options: { position?: number } = {}): AssemblyAcceptance {
+  async accept(input: unknown, options: { position?: number } = {}): Promise<AssemblyAcceptance> {
     if (this.#failed !== undefined) {
       return { status: "rejected", error: this.#failed, results: [] };
     }
@@ -199,6 +246,7 @@ export class Assembler {
     switch (acceptance.status) {
       case "hello": {
         this.#streamId = acceptance.event.payload.streamId;
+        this.#protocolVersion = acceptance.event.payload.protocolVersion;
         this.#emit("stream.ready", {
           streamId: acceptance.event.payload.streamId,
           protocolVersion: acceptance.event.payload.protocolVersion,
@@ -238,14 +286,16 @@ export class Assembler {
       }
       case "applied": {
         try {
-          this.#apply(acceptance.event);
+          await this.#apply(acceptance.event);
         } catch (error) {
           const assemblyError =
             error instanceof AssemblyError
               ? error
-              : new AssemblyError("invalid_event", String(error), {
-                  eventId: acceptance.event.id,
-                });
+              : error instanceof RevisionError
+                ? fromRevisionError(error, acceptance.event.id)
+                : new AssemblyError("invalid_event", String(error), {
+                    eventId: acceptance.event.id,
+                  });
           this.#fail(assemblyError);
 
           return {
@@ -308,7 +358,7 @@ export class Assembler {
     };
   }
 
-  #apply(event: StreamEvent): void {
+  async #apply(event: StreamEvent): Promise<void> {
     switch (event.type) {
       case "cli.create":
         this.#createCli(event);
@@ -332,7 +382,7 @@ export class Assembler {
         this.#bindCommand(event);
         return;
       case "command.commit":
-        this.#commitCommand(event);
+        await this.#commitCommand(event);
         return;
       default:
         throw new AssemblyError(
@@ -459,6 +509,12 @@ export class Assembler {
     this.#assertMutable(command, event.id);
 
     const script = this.#script(command, readString(payload, "scriptId", event.id), event.id);
+    const declared = readOptionalString(payload, "digest", event.id);
+
+    if (declared !== undefined) {
+      assertDigest(scriptDigest(script.chunks.join("")), declared, command.id);
+    }
+
     sealScript(script, event.id);
   }
 
@@ -501,7 +557,7 @@ export class Assembler {
     this.#dependencies.declare(command.id, requires, event.id);
   }
 
-  #commitCommand(event: StreamEvent): void {
+  async #commitCommand(event: StreamEvent): Promise<void> {
     const payload = readPayload(event.payload, event.id);
     const command = this.#command(readString(payload, "commandId", event.id), event.id);
 
@@ -521,8 +577,24 @@ export class Assembler {
       );
     }
 
+    const digest = readOptionalString(payload, "digest", event.id);
+    const signature = readSignature(payload.signature, event.id);
+
+    // Ревизия проверяется и регистрируется до любых изменений состояния команды.
+    const revision = await this.revisions.commit({
+      metadata: {
+        streamId: this.#streamId ?? "",
+        protocolVersion: this.#protocolVersion ?? "",
+        commandId: command.id,
+        name: command.id,
+      },
+      spec: command.spec,
+      scripts: sealedScripts(command),
+      ...(digest === undefined ? {} : { digest }),
+      ...(signature === undefined ? {} : { signature }),
+    });
+
     command.revisions += 1;
-    const revision = `${command.id}@${command.revisions}`;
 
     if (
       this.#dependencies.isSatisfied(
@@ -530,30 +602,22 @@ export class Assembler {
         (dependencyId) => this.#commands.get(dependencyId)?.status === "committed",
       )
     ) {
-      this.#publish(command, revision, event.id);
+      this.#publish(command, revision.digest, event.id);
     } else {
       command.status = "pending";
-      command.pendingRevision = revision;
+      command.pendingRevision = revision.digest;
     }
 
     this.#settlePending();
   }
 
   #publish(command: CommandState, revision: string, replyTo: string | undefined): void {
-    const scripts = [...command.scripts.values()]
-      .filter((script) => script.sealed && script.source !== undefined)
-      .map((script) => ({
-        scriptId: script.id,
-        language: script.language,
-        source: script.source!,
-      }));
-
     this.registry.register({
       commandId: command.id,
       name: command.id,
       revision,
       spec: command.spec,
-      scripts,
+      scripts: sealedScripts(command),
     });
 
     command.status = "committed";
@@ -711,7 +775,51 @@ export class Assembler {
   }
 }
 
-// shortcut: digest и signature из commit/seal не проверяются до задачи 04.5
+function sealedScripts(command: CommandState): SealedScript[] {
+  return [...command.scripts.values()]
+    .filter((script) => script.sealed && script.source !== undefined)
+    .map((script) => ({
+      scriptId: script.id,
+      language: script.language,
+      source: script.source!,
+    }));
+}
+
+/** Разбирает необязательные `{keyId, value}` из `command.commit`. */
+function readSignature(
+  value: unknown,
+  eventId: string,
+): RevisionSignature | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new AssemblyError(
+      "invalid_payload",
+      `event ${eventId} requires a {keyId, value} signature`,
+      { eventId },
+    );
+  }
+
+  const record = value as Record<string, unknown>;
+
+  return {
+    keyId: readString(record, "keyId", eventId),
+    value: readString(record, "value", eventId),
+  };
+}
+
+function fromRevisionError(error: RevisionError, eventId: string): AssemblyError {
+  return new AssemblyError(error.code, error.message, {
+    eventId,
+    ...(error.details.commandId === undefined
+      ? {}
+      : { commandId: error.details.commandId }),
+    ...(error.details.expected === undefined ? {} : { expected: error.details.expected }),
+  });
+}
+
 function fromProtocolError(error: ProtocolError): AssemblyError {
   return new AssemblyError(error.code, error.message, {
     ...(error.eventId === undefined ? {} : { eventId: error.eventId }),

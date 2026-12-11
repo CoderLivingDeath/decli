@@ -3,9 +3,13 @@ import { renderTopLevel } from "../../packages/core/src/runtime/help";
 import type { StreamEvent } from "../../packages/protocol/src";
 import {
   Assembler,
+  revisionDigest,
+  scriptDigest,
+  type AssemblerOptions,
   type AssemblyAcceptance,
   type AssemblyError,
   type CommittedPayload,
+  type RevisionSignature,
   type SummaryPayload,
 } from "../../packages/streaming/src";
 
@@ -26,18 +30,21 @@ function helloEvent(capabilities: readonly string[] = []): StreamEvent {
 
 class Harness {
   readonly assembler: Assembler;
+  readonly #hello: Promise<AssemblyAcceptance>;
   #seq = 1;
 
-  constructor() {
-    this.assembler = new Assembler();
-    const result = this.assembler.accept(helloEvent());
-
-    if (result.status !== "hello") {
-      throw new Error(`expected hello, got ${result.status}`);
-    }
+  constructor(options: AssemblerOptions = {}) {
+    this.assembler = new Assembler(options);
+    this.#hello = this.assembler.accept(helloEvent());
   }
 
-  send(type: string, payload?: unknown, id?: string): AssemblyAcceptance {
+  async send(type: string, payload?: unknown, id?: string): Promise<AssemblyAcceptance> {
+    const hello = await this.#hello;
+
+    if (hello.status !== "hello") {
+      throw new Error(`expected hello, got ${hello.status}`);
+    }
+
     this.#seq += 1;
     const event: StreamEvent = {
       seq: this.#seq,
@@ -69,8 +76,8 @@ function rejected(result: AssemblyAcceptance): AssemblyError {
   return result.error;
 }
 
-function declareCli(harness: Harness, name = "demo"): void {
-  applied(harness.send("cli.create", { name, description: "Demo CLI" }));
+async function declareCli(harness: Harness, name = "demo"): Promise<void> {
+  applied(await harness.send("cli.create", { name, description: "Demo CLI" }));
 }
 
 interface AssembleOptions {
@@ -80,49 +87,61 @@ interface AssembleOptions {
 }
 
 /** Собирает листовую команду целиком, включая commit. */
-function assemble(harness: Harness, commandId: string, options: AssembleOptions = {}): void {
+async function assemble(
+  harness: Harness,
+  commandId: string,
+  options: AssembleOptions = {},
+): Promise<void> {
   applied(
-    harness.send("command.create", {
+    await harness.send("command.create", {
       commandId,
       spec: { description: options.description ?? `Command ${commandId}` },
     }),
   );
-  sealAndCommit(harness, commandId, options);
+  await sealAndCommit(harness, commandId, options);
 }
 
-/** Завершает уже созданную команду: скрипт, bind, зависимости и commit. */
-function sealAndCommit(
+/** Готовит команду к commit: скрипт, bind и зависимости. */
+async function defineCommand(
   harness: Harness,
   commandId: string,
   options: AssembleOptions = {},
-): void {
+): Promise<void> {
   applied(
-    harness.send("script.create", {
+    await harness.send("script.create", {
       commandId,
       scriptId: "main",
       language: "ts",
     }),
   );
   applied(
-    harness.send("script.append", {
+    await harness.send("script.append", {
       commandId,
       scriptId: "main",
       chunk: options.source ?? SCRIPT,
     }),
   );
-  applied(harness.send("script.seal", { commandId, scriptId: "main" }));
+  applied(await harness.send("script.seal", { commandId, scriptId: "main" }));
   applied(
-    harness.send("command.bind", {
+    await harness.send("command.bind", {
       commandId,
       handler: { scriptId: "main", export: "run" },
     }),
   );
 
   for (const requires of options.requires ?? []) {
-    applied(harness.send("dependency.declare", { commandId, requires }));
+    applied(await harness.send("dependency.declare", { commandId, requires }));
   }
+}
 
-  applied(harness.send("command.commit", { commandId }));
+/** Завершает уже созданную команду: скрипт, bind, зависимости и commit. */
+async function sealAndCommit(
+  harness: Harness,
+  commandId: string,
+  options: AssembleOptions = {},
+): Promise<void> {
+  await defineCommand(harness, commandId, options);
+  applied(await harness.send("command.commit", { commandId }));
 }
 
 function committed(assembler: Assembler): CommittedPayload[] {
@@ -142,34 +161,34 @@ function summaryPayload(assembler: Assembler): SummaryPayload {
 }
 
 describe("incremental lifecycle", () => {
-  test("a command is registered only after command.commit", () => {
+  test("a command is registered only after command.commit", async () => {
     const harness = new Harness();
     const { assembler } = harness;
 
-    declareCli(harness);
+    await declareCli(harness);
     applied(
-      harness.send("command.create", {
+      await harness.send("command.create", {
         commandId: "status",
         spec: { description: "Show status" },
       }),
     );
     applied(
-      harness.send("script.create", {
+      await harness.send("script.create", {
         commandId: "status",
         scriptId: "main",
         language: "ts",
       }),
     );
     applied(
-      harness.send("script.append", {
+      await harness.send("script.append", {
         commandId: "status",
         scriptId: "main",
         chunk: SCRIPT,
       }),
     );
-    applied(harness.send("script.seal", { commandId: "status", scriptId: "main" }));
+    applied(await harness.send("script.seal", { commandId: "status", scriptId: "main" }));
     applied(
-      harness.send("command.bind", {
+      await harness.send("command.bind", {
         commandId: "status",
         handler: { scriptId: "main", export: "run" },
       }),
@@ -180,12 +199,12 @@ describe("incremental lifecycle", () => {
     expect(assembler.toCliConfig().commands.status).toBeUndefined();
     expect(renderTopLevel(assembler.toCliConfig())).not.toContain("status");
 
-    applied(harness.send("command.commit", { commandId: "status" }));
+    applied(await harness.send("command.commit", { commandId: "status" }));
 
     expect(assembler.registry.has("status")).toBe(true);
-    expect(assembler.registry.resolve("status")?.revision).toBe("status@1");
 
     const revision = assembler.registry.resolve("status")!;
+    expect(revision.revision).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(revision.spec.handler).toBeUndefined();
     expect(revision.scripts).toEqual([
       { scriptId: "main", language: "ts", source: SCRIPT },
@@ -197,16 +216,16 @@ describe("incremental lifecycle", () => {
     expect(renderTopLevel(config)).toContain("status");
 
     expect(committed(assembler)).toEqual([
-      { commandId: "status", name: "status", revision: "status@1" },
+      { commandId: "status", name: "status", revision: revision.revision },
     ]);
     expect(assembler.results[0]?.type).toBe("stream.ready");
     expect(assembler.results[0]?.seq).toBe(1);
   });
 
-  test("assembly before the handshake is rejected and registers nothing", () => {
+  test("assembly before the handshake is rejected and registers nothing", async () => {
     const assembler = new Assembler();
     const error = rejected(
-      assembler.accept({
+      await assembler.accept({
         seq: 1,
         type: "cli.create",
         id: "cli-1",
@@ -225,20 +244,20 @@ describe("incremental lifecycle", () => {
     expect(assembler.exitCode).toBe(2);
   });
 
-  test("an unknown target is rejected without changing the command", () => {
+  test("an unknown target is rejected without changing the command", async () => {
     const harness = new Harness();
     const { assembler } = harness;
 
-    declareCli(harness);
+    await declareCli(harness);
     applied(
-      harness.send("command.create", {
+      await harness.send("command.create", {
         commandId: "status",
         spec: { description: "Show status" },
       }),
     );
 
     const error = rejected(
-      harness.send("script.append", {
+      await harness.send("script.append", {
         commandId: "status",
         scriptId: "ghost",
         chunk: "x",
@@ -250,10 +269,10 @@ describe("incremental lifecycle", () => {
     expect(assembler.commands[0]?.scripts.size).toBe(0);
   });
 
-  test("result events carry one increasing sequence", () => {
+  test("result events carry one increasing sequence", async () => {
     const harness = new Harness();
-    declareCli(harness);
-    assemble(harness, "status");
+    await declareCli(harness);
+    await assemble(harness, "status");
 
     const finish = harness.assembler.finish();
     expect(finish.status).toBe("ok");
@@ -262,36 +281,37 @@ describe("incremental lifecycle", () => {
     expect(harness.assembler.exitCode).toBe(0);
 
     const summary = summaryPayload(harness.assembler);
+    const revision = harness.assembler.registry.resolve("status")!.revision;
     expect(summary.commands).toEqual([
-      { commandId: "status", name: "status", revision: "status@1" },
+      { commandId: "status", name: "status", revision },
     ]);
-    expect(summary.revisions).toEqual([{ commandId: "status", revision: "status@1" }]);
+    expect(summary.revisions).toEqual([{ commandId: "status", revision }]);
     expect(summary.pending).toEqual([]);
   });
 });
 
 describe("sealing", () => {
-  test("appending to a sealed script is rejected", () => {
+  test("appending to a sealed script is rejected", async () => {
     const harness = new Harness();
 
-    declareCli(harness);
+    await declareCli(harness);
     applied(
-      harness.send("command.create", {
+      await harness.send("command.create", {
         commandId: "status",
         spec: { description: "Show status" },
       }),
     );
     applied(
-      harness.send("script.create", {
+      await harness.send("script.create", {
         commandId: "status",
         scriptId: "main",
         language: "ts",
       }),
     );
-    applied(harness.send("script.seal", { commandId: "status", scriptId: "main" }));
+    applied(await harness.send("script.seal", { commandId: "status", scriptId: "main" }));
 
     const error = rejected(
-      harness.send("script.append", {
+      await harness.send("script.append", {
         commandId: "status",
         scriptId: "main",
         chunk: "late",
@@ -301,26 +321,26 @@ describe("sealing", () => {
     expect(error.code).toBe("script_sealed");
   });
 
-  test("binding an unsealed script is rejected and no handler is registered", () => {
+  test("binding an unsealed script is rejected and no handler is registered", async () => {
     const harness = new Harness();
     const { assembler } = harness;
 
-    declareCli(harness);
+    await declareCli(harness);
     applied(
-      harness.send("command.create", {
+      await harness.send("command.create", {
         commandId: "status",
         spec: { description: "Show status" },
       }),
     );
     applied(
-      harness.send("script.create", {
+      await harness.send("script.create", {
         commandId: "status",
         scriptId: "main",
         language: "ts",
       }),
     );
     applied(
-      harness.send("script.append", {
+      await harness.send("script.append", {
         commandId: "status",
         scriptId: "main",
         chunk: SCRIPT,
@@ -328,7 +348,7 @@ describe("sealing", () => {
     );
 
     const error = rejected(
-      harness.send("command.bind", {
+      await harness.send("command.bind", {
         commandId: "status",
         handler: { scriptId: "main", export: "run" },
       }),
@@ -339,33 +359,33 @@ describe("sealing", () => {
     expect(assembler.registry.resolve("status")).toBeUndefined();
   });
 
-  test("an unsealed script never reaches the registry", () => {
+  test("an unsealed script never reaches the registry", async () => {
     const harness = new Harness();
     const { assembler } = harness;
 
-    declareCli(harness);
+    await declareCli(harness);
     applied(
-      harness.send("command.create", {
+      await harness.send("command.create", {
         commandId: "status",
         spec: { description: "Show status" },
       }),
     );
     applied(
-      harness.send("script.create", {
+      await harness.send("script.create", {
         commandId: "status",
         scriptId: "main",
         language: "ts",
       }),
     );
     applied(
-      harness.send("script.append", {
+      await harness.send("script.append", {
         commandId: "status",
         scriptId: "main",
         chunk: SCRIPT,
       }),
     );
 
-    const error = rejected(harness.send("command.commit", { commandId: "status" }));
+    const error = rejected(await harness.send("command.commit", { commandId: "status" }));
 
     expect(error.code).toBe("command_unbound");
     expect(assembler.registry.list()).toEqual([]);
@@ -375,12 +395,12 @@ describe("sealing", () => {
 });
 
 describe("dependency ordering", () => {
-  test("a command waits for its dependency and commits right after it", () => {
+  test("a command waits for its dependency and commits right after it", async () => {
     const harness = new Harness();
     const { assembler } = harness;
 
-    declareCli(harness);
-    assemble(harness, "deploy", { requires: ["base"] });
+    await declareCli(harness);
+    await assemble(harness, "deploy", { requires: ["base"] });
 
     expect(assembler.registry.has("deploy")).toBe(false);
     expect(assembler.commands.find((command) => command.id === "deploy")?.status).toBe(
@@ -388,7 +408,7 @@ describe("dependency ordering", () => {
     );
     expect(committed(assembler)).toEqual([]);
 
-    assemble(harness, "base");
+    await assemble(harness, "base");
 
     expect(assembler.registry.has("base")).toBe(true);
     expect(assembler.registry.has("deploy")).toBe(true);
@@ -402,20 +422,20 @@ describe("dependency ordering", () => {
     ]);
   });
 
-  test("a failed dependency never lets its dependant commit", () => {
+  test("a failed dependency never lets its dependant commit", async () => {
     const harness = new Harness();
     const { assembler } = harness;
 
-    declareCli(harness);
-    assemble(harness, "deploy", { requires: ["base"] });
+    await declareCli(harness);
+    await assemble(harness, "deploy", { requires: ["base"] });
     applied(
-      harness.send("command.create", {
+      await harness.send("command.create", {
         commandId: "base",
         spec: { description: "Base command" },
       }),
     );
 
-    const error = rejected(harness.send("command.commit", { commandId: "base" }));
+    const error = rejected(await harness.send("command.commit", { commandId: "base" }));
 
     expect(error.code).toBe("command_unbound");
     expect(assembler.registry.list()).toEqual([]);
@@ -429,12 +449,12 @@ describe("dependency ordering", () => {
     expect(assembler.registry.has("deploy")).toBe(false);
   });
 
-  test("unresolved dependencies fail at the end of the stream", () => {
+  test("unresolved dependencies fail at the end of the stream", async () => {
     const harness = new Harness();
     const { assembler } = harness;
 
-    declareCli(harness);
-    assemble(harness, "deploy", { requires: ["base"] });
+    await declareCli(harness);
+    await assemble(harness, "deploy", { requires: ["base"] });
 
     const finish = assembler.finish();
 
@@ -447,55 +467,55 @@ describe("dependency ordering", () => {
     expect(assembler.exitCode).toBe(2);
   });
 
-  test("self-edges and cycles are rejected", () => {
+  test("self-edges and cycles are rejected", async () => {
     const self = new Harness();
     declareCli(self);
     applied(
-      self.send("command.create", {
+      await self.send("command.create", {
         commandId: "status",
         spec: { description: "Show status" },
       }),
     );
     expect(
-      rejected(self.send("dependency.declare", { commandId: "status", requires: "status" }))
+      rejected(await self.send("dependency.declare", { commandId: "status", requires: "status" }))
         .code,
     ).toBe("dependency_cycle");
 
     const cycle = new Harness();
     declareCli(cycle);
     applied(
-      cycle.send("command.create", {
+      await cycle.send("command.create", {
         commandId: "a",
         spec: { description: "Command A" },
       }),
     );
     applied(
-      cycle.send("command.create", {
+      await cycle.send("command.create", {
         commandId: "b",
         spec: { description: "Command B" },
       }),
     );
-    applied(cycle.send("dependency.declare", { commandId: "a", requires: "b" }));
+    applied(await cycle.send("dependency.declare", { commandId: "a", requires: "b" }));
     expect(
-      rejected(cycle.send("dependency.declare", { commandId: "b", requires: "a" })).code,
+      rejected(await cycle.send("dependency.declare", { commandId: "b", requires: "a" })).code,
     ).toBe("dependency_cycle");
   });
 });
 
 describe("duplicate identifiers and revisions", () => {
-  test("a duplicate command without a new revision is rejected", () => {
+  test("a duplicate command without a new revision is rejected", async () => {
     const harness = new Harness();
 
-    declareCli(harness);
+    await declareCli(harness);
     applied(
-      harness.send("command.create", {
+      await harness.send("command.create", {
         commandId: "status",
         spec: { description: "Show status" },
       }),
     );
 
     const error = rejected(
-      harness.send("command.create", {
+      await harness.send("command.create", {
         commandId: "status",
         spec: { description: "Show status again" },
       }),
@@ -504,16 +524,16 @@ describe("duplicate identifiers and revisions", () => {
     expect(error.code).toBe("duplicate_command");
   });
 
-  test("a committed command can be redefined as a new revision", () => {
+  test("a committed command can be redefined as a new revision", async () => {
     const harness = new Harness();
     const { assembler } = harness;
 
-    declareCli(harness);
-    assemble(harness, "status");
+    await declareCli(harness);
+    await assemble(harness, "status");
     const first = assembler.registry.resolve("status")!;
 
     applied(
-      harness.send("command.create", {
+      await harness.send("command.create", {
         commandId: "status",
         spec: { description: "Show status again" },
       }),
@@ -522,28 +542,30 @@ describe("duplicate identifiers and revisions", () => {
     // Пока новая ревизия не закоммичена, действует прежняя.
     expect(assembler.registry.resolve("status")?.revision).toBe(first.revision);
 
-    sealAndCommit(harness, "status", { description: "Show status again" });
+    await sealAndCommit(harness, "status", { description: "Show status again" });
+
+    const current = assembler.registry.resolve("status")!.revision;
 
     expect(assembler.registry.revisions("status").map((revision) => revision.revision)).toEqual([
-      "status@1",
-      "status@2",
+      first.revision,
+      current,
     ]);
-    expect(assembler.registry.resolve("status")?.revision).toBe("status@2");
+    expect(current).not.toBe(first.revision);
     expect(assembler.registry.resolve("status")?.spec.description).toBe("Show status again");
   });
 
-  test("a duplicate script id is rejected", () => {
+  test("a duplicate script id is rejected", async () => {
     const harness = new Harness();
 
-    declareCli(harness);
+    await declareCli(harness);
     applied(
-      harness.send("command.create", {
+      await harness.send("command.create", {
         commandId: "status",
         spec: { description: "Show status" },
       }),
     );
     applied(
-      harness.send("script.create", {
+      await harness.send("script.create", {
         commandId: "status",
         scriptId: "main",
         language: "ts",
@@ -551,7 +573,7 @@ describe("duplicate identifiers and revisions", () => {
     );
 
     const error = rejected(
-      harness.send("script.create", {
+      await harness.send("script.create", {
         commandId: "status",
         scriptId: "main",
         language: "js",
@@ -561,17 +583,17 @@ describe("duplicate identifiers and revisions", () => {
     expect(error.code).toBe("duplicate_script");
   });
 
-  test("cli.create is applied at most once and requires the handshake", () => {
+  test("cli.create is applied at most once and requires the handshake", async () => {
     const harness = new Harness();
-    declareCli(harness);
-    expect(rejected(harness.send("cli.create", { name: "again" })).code).toBe("cli_exists");
+    await declareCli(harness);
+    expect(rejected(await harness.send("cli.create", { name: "again" })).code).toBe("cli_exists");
 
     const missing = new Assembler();
-    const hello = missing.accept(helloEvent());
+    const hello = await missing.accept(helloEvent());
     expect(hello.status).toBe("hello");
     expect(
       rejected(
-        missing.accept({
+        await missing.accept({
           seq: 2,
           type: "command.create",
           id: "command-1",
@@ -583,7 +605,7 @@ describe("duplicate identifiers and revisions", () => {
 });
 
 describe("replay protection", () => {
-  test("an identical replay produces a warning and changes nothing", () => {
+  test("an identical replay produces a warning and changes nothing", async () => {
     const harness = new Harness();
     const { assembler } = harness;
     const event: StreamEvent = {
@@ -593,8 +615,8 @@ describe("replay protection", () => {
       payload: { name: "demo" },
     };
 
-    expect(assembler.accept(event).status).toBe("applied");
-    const replay = assembler.accept(event);
+    expect((await assembler.accept(event)).status).toBe("applied");
+    const replay = await assembler.accept(event);
 
     expect(replay.status).toBe("duplicate");
     if (replay.status !== "duplicate") {
@@ -604,7 +626,7 @@ describe("replay protection", () => {
     expect(replay.results.at(-1)?.type).toBe("stream.warning");
 
     applied(
-      assembler.accept({
+      await assembler.accept({
         seq: 3,
         type: "command.create",
         id: "command-1",
@@ -614,12 +636,12 @@ describe("replay protection", () => {
     expect(assembler.cli?.name).toBe("demo");
   });
 
-  test("an applied id with different content is a conflict", () => {
+  test("an applied id with different content is a conflict", async () => {
     const harness = new Harness();
     const { assembler } = harness;
 
     applied(
-      assembler.accept({
+      await assembler.accept({
         seq: 2,
         type: "cli.create",
         id: "cli-1",
@@ -628,7 +650,7 @@ describe("replay protection", () => {
     );
 
     const error = rejected(
-      assembler.accept({
+      await assembler.accept({
         seq: 3,
         type: "cli.create",
         id: "cli-1",
@@ -638,5 +660,291 @@ describe("replay protection", () => {
 
     expect(error.code).toBe("event_id_conflict");
     expect(assembler.cli?.name).toBe("demo");
+  });
+});
+
+
+interface SigningKey {
+  readonly keyId: string;
+  readonly publicKey: Uint8Array;
+  readonly privateKey: CryptoKey;
+}
+
+let signingKeyPromise: Promise<SigningKey> | undefined;
+
+async function releaseKey(): Promise<SigningKey> {
+  signingKeyPromise ??= (async () => {
+    const pair = (await crypto.subtle.generateKey(
+      { name: "Ed25519" } as never,
+      true,
+      ["sign", "verify"] as never,
+    )) as CryptoKeyPair;
+    const raw = await crypto.subtle.exportKey("raw", pair.publicKey);
+
+    return {
+      keyId: "release",
+      publicKey: new Uint8Array(raw),
+      privateKey: pair.privateKey,
+    };
+  })();
+
+  return signingKeyPromise;
+}
+
+async function signWith(key: SigningKey, digest: string): Promise<RevisionSignature> {
+  const signature = await crypto.subtle.sign(
+    "Ed25519" as never,
+    key.privateKey,
+    new TextEncoder().encode(digest) as never,
+  );
+
+  return {
+    keyId: key.keyId,
+    value: Buffer.from(new Uint8Array(signature)).toString("base64url"),
+  };
+}
+
+function revisionContent(description = "Command status") {
+  return {
+    metadata: {
+      streamId: "stream-1",
+      protocolVersion: "1.0.0",
+      commandId: "status",
+      name: "status",
+    },
+    spec: { description },
+    scripts: [{ scriptId: "main", language: "ts" as const, source: SCRIPT }],
+  };
+}
+
+async function createCommand(harness: Harness, description = "Command status"): Promise<void> {
+  applied(
+    await harness.send("command.create", {
+      commandId: "status",
+      spec: { description },
+    }),
+  );
+}
+
+describe("revisions", () => {
+  test("command.commit creates a content-addressed revision", async () => {
+    const harness = new Harness();
+    const { assembler } = harness;
+
+    await declareCli(harness);
+    await assemble(harness, "status");
+
+    const revision = assembler.resolveRevision("status");
+    expect(revision).toBeDefined();
+    expect(revision!.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(revision!.digest).toBe(revisionDigest(revision!));
+    expect(revision!.metadata).toEqual(revisionContent().metadata);
+    expect(revision!.spec).toEqual({ description: "Command status" });
+    expect(revision!.scripts).toEqual(revisionContent().scripts);
+    expect(revision!.signature).toBeUndefined();
+
+    expect(assembler.registry.resolve("status")?.revision).toBe(revision!.digest);
+    expect(committed(assembler).map((payload) => payload.revision)).toEqual([
+      revision!.digest,
+    ]);
+
+    assembler.finish();
+    expect(summaryPayload(assembler).commands[0]?.revision).toBe(revision!.digest);
+    expect(summaryPayload(assembler).revisions[0]?.revision).toBe(revision!.digest);
+  });
+
+  test("script.seal rejects a mismatched declared digest without sealing", async () => {
+    const harness = new Harness();
+    const { assembler } = harness;
+
+    await declareCli(harness);
+    await createCommand(harness);
+    applied(
+      await harness.send("script.create", {
+        commandId: "status",
+        scriptId: "main",
+        language: "ts",
+      }),
+    );
+    applied(
+      await harness.send("script.append", {
+        commandId: "status",
+        scriptId: "main",
+        chunk: SCRIPT,
+      }),
+    );
+
+    const error = rejected(
+      await harness.send("script.seal", {
+        commandId: "status",
+        scriptId: "main",
+        digest: scriptDigest("other"),
+      }),
+    );
+
+    expect(error.code).toBe("revision_digest_mismatch");
+    expect(error.details.expected).toBe(scriptDigest(SCRIPT));
+
+    const script = assembler.commands[0]?.scripts.get("main");
+    expect(script?.sealed).toBe(false);
+    expect(script?.source).toBeUndefined();
+    expect(assembler.registry.list()).toEqual([]);
+  });
+
+  test("script.seal accepts a matching declared digest", async () => {
+    const harness = new Harness();
+    const { assembler } = harness;
+
+    await declareCli(harness);
+    await createCommand(harness);
+    applied(
+      await harness.send("script.create", {
+        commandId: "status",
+        scriptId: "main",
+        language: "ts",
+      }),
+    );
+    applied(
+      await harness.send("script.append", {
+        commandId: "status",
+        scriptId: "main",
+        chunk: SCRIPT,
+      }),
+    );
+    applied(
+      await harness.send("script.seal", {
+        commandId: "status",
+        scriptId: "main",
+        digest: scriptDigest(SCRIPT),
+      }),
+    );
+    applied(
+      await harness.send("command.bind", {
+        commandId: "status",
+        handler: { scriptId: "main", export: "run" },
+      }),
+    );
+    applied(await harness.send("command.commit", { commandId: "status" }));
+
+    expect(assembler.registry.has("status")).toBe(true);
+  });
+
+  test("a rejected commit digest leaves the previous revision registered", async () => {
+    const harness = new Harness();
+    const { assembler } = harness;
+
+    await declareCli(harness);
+    await assemble(harness, "status");
+    const first = assembler.resolveRevision("status")!;
+
+    await createCommand(harness, "Show status again");
+    await defineCommand(harness, "status");
+
+    const error = rejected(
+      await harness.send("command.commit", {
+        commandId: "status",
+        digest: scriptDigest("wrong"),
+      }),
+    );
+
+    expect(error.code).toBe("revision_digest_mismatch");
+    expect(assembler.registry.resolve("status")?.revision).toBe(first.digest);
+    expect(assembler.registry.revisions("status")).toHaveLength(1);
+    expect(assembler.revisions.revisions("status")).toEqual([first]);
+    expect(assembler.resolveRevision("status")).toBe(first);
+  });
+
+  test("signature policy rejects unsigned and invalid commits", async () => {
+    const key = await releaseKey();
+    const options = {
+      signaturePolicy: "require" as const,
+      trustedKeys: { [key.keyId]: key.publicKey },
+    };
+
+    const unsigned = new Harness(options);
+    await declareCli(unsigned);
+    await createCommand(unsigned);
+    await defineCommand(unsigned, "status");
+
+    const missing = rejected(
+      await unsigned.send("command.commit", { commandId: "status" }),
+    );
+    expect(missing.code).toBe("revision_signature_required");
+    expect(unsigned.assembler.registry.list()).toEqual([]);
+    expect(unsigned.assembler.revisions.revisions("status")).toEqual([]);
+
+    const invalid = new Harness(options);
+    await declareCli(invalid);
+    await createCommand(invalid);
+    await defineCommand(invalid, "status");
+
+    const bad = rejected(
+      await invalid.send("command.commit", {
+        commandId: "status",
+        signature: await signWith(key, scriptDigest("wrong")),
+      }),
+    );
+    expect(bad.code).toBe("revision_signature_invalid");
+    expect(invalid.assembler.registry.list()).toEqual([]);
+    expect(invalid.assembler.revisions.revisions("status")).toEqual([]);
+  });
+
+  test("a valid signature commits the revision", async () => {
+    const key = await releaseKey();
+    const harness = new Harness({
+      signaturePolicy: "require",
+      trustedKeys: { [key.keyId]: key.publicKey },
+    });
+    const { assembler } = harness;
+
+    await declareCli(harness);
+    await createCommand(harness);
+    await defineCommand(harness, "status");
+
+    const digest = revisionDigest(revisionContent());
+    const signature = await signWith(key, digest);
+    applied(
+      await harness.send("command.commit", {
+        commandId: "status",
+        digest,
+        signature,
+      }),
+    );
+
+    expect(assembler.registry.resolve("status")?.revision).toBe(digest);
+
+    const pinned = await assembler.pinRevision("status");
+    expect(pinned.digest).toBe(digest);
+    expect(pinned.signature).toEqual(signature);
+  });
+
+  test("a pinned revision does not change when a newer one commits", async () => {
+    const harness = new Harness();
+    const { assembler } = harness;
+
+    await declareCli(harness);
+    await assemble(harness, "status");
+
+    const first = assembler.resolveRevision("status")!;
+    const pinned = await assembler.pinRevision("status");
+
+    await assemble(harness, "status", { description: "Second" });
+    const second = assembler.resolveRevision("status")!;
+
+    expect(second.digest).not.toBe(first.digest);
+    expect(pinned).toBe(first);
+    expect(pinned.digest).toBe(first.digest);
+    expect(pinned.spec.description).toBe("Command status");
+    expect(assembler.resolveRevision("status", first.digest)).toBe(first);
+    expect((await assembler.pinRevision("status")).digest).toBe(second.digest);
+  });
+
+  test("pin refuses a command that is not committed", async () => {
+    const harness = new Harness();
+
+    await expect(harness.assembler.pinRevision("status")).rejects.toMatchObject({
+      code: "revision_unknown",
+    });
+    expect(harness.assembler.resolveRevision("status")).toBeUndefined();
   });
 });

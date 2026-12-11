@@ -17,7 +17,6 @@ export interface CommandRevision {
   readonly scripts: readonly SealedScript[];
 }
 
-// shortcut: ревизия — `<commandId>@<n>`, заменить на sha256:... в задаче 04.5
 function cloneSpec(spec: CommandSpec): CommandSpec {
   return JSON.parse(JSON.stringify(spec)) as CommandSpec;
 }

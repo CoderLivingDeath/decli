@@ -65,13 +65,18 @@ export type AssemblyErrorCode =
   | "dependency_conflict"
   | "dependency_cycle"
   | "dependency_unresolved"
-  | "invalid_payload";
+  | "invalid_payload"
+  | "revision_digest_mismatch"
+  | "revision_signature_required"
+  | "revision_key_unknown"
+  | "revision_signature_invalid"
+  | "revision_unknown";
 
 /** Детали ошибки для `stream.error`. */
 export interface AssemblyErrorDetails {
   readonly eventId?: string;
   readonly commandId?: string;
-  readonly expected?: number;
+  readonly expected?: number | string;
   readonly position?: number;
 }
 
